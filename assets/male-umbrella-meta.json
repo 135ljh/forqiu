@@ -1,0 +1,11 @@
+{
+  "count": 120000,
+  "stride": 8,
+  "womanHeight": 5.129504203796387,
+  "manBodyHeight": 5.8895042037963865,
+  "headDifference": 0.76,
+  "floor": -2.8941617012023926,
+  "headTopY": 2.995342502593994,
+  "canopyTopY": 4.153278350830078,
+  "source": "User supplied full-body man holding umbrella, locally masked and sampled in champagne-gold. Face-detail flag at float 6; no photo texture."
+}

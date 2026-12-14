@@ -1,0 +1,60 @@
+import * as T from 'three';
+function normal(){return Math.sqrt(-2*Math.log(Math.max(.00001,Math.random())))*Math.cos(Math.random()*Math.PI*2);}
+const ember=new T.Color('#bd785b'),rose=new T.Color('#e9b2a7'),gold=new T.Color('#efd29b'),ivory=new T.Color('#fff0d4');
+
+// An immersive galaxy field: broad dusty arms and diffuse clouds, never geometric rings.
+export function fillNebula(positions,colors,iteration,extent={x:8,y:5}){
+ const count=positions.length/3,style=iteration%2;
+ for(let i=0;i<count;i++){
+  const slot=i/count;let x,y,z,intensity;
+  if(slot<.10){
+   // A soft, offset stellar nursery, spread widely enough to avoid a white point nucleus.
+   x=.20+normal()*.12;y=.12+normal()*.09;z=-.8+normal()*.60;intensity=.55+Math.random()*.40;
+  }else if(slot<.86){
+   if(style===0){
+    // Thick Milky Way ribbon sweeps from below her left shoulder to the opposite sky.
+    const rightCloud=Math.random()<.32;
+    const t=rightCloud?.12+Math.pow(Math.random(),.85)*1.02:Math.random()*2.5-1.25,spine=!rightCloud&&Math.random()<.58;
+    const right=T.MathUtils.smoothstep(t,0,.90);
+    const spread=spine?.026+right*.025:.10+right*.17;
+    // One filled cloud, with all its layers sharing a center; no detached returning branch.
+    const center=.31*t+.19*Math.sin(t*2.6)-right*.10;
+    x=t+normal()*.035;y=center+normal()*spread;
+    z=-.7+Math.sin(t*3.2)*.9+normal()*.48;
+   }else{
+    // Open spiral cloud: three wide, overlapping arms with feathered edges.
+    const r=.09+Math.pow(Math.random(),.72)*1.16,a=(i%3)*Math.PI*2/3+Math.log(1+r*4)*2.5;
+    const feather=Math.random()<.72?.026+r*.032:.065+r*.065,w=normal()*feather;
+    x=.10+Math.cos(a)*r-Math.sin(a)*w;y=Math.sin(a)*r*.68+Math.cos(a)*w*.68+normal()*.045;
+    z=-.7+Math.sin(a)*r*.65+normal()*.38;
+   }
+   const glow=Math.exp(-((x-.24)**2+(y-.09)**2)*1.3);
+   intensity=.44+glow*.36+Math.random()*.37;
+  }else if(slot<.96){
+   // Wide halo fills the frame with star islands while keeping the central composition legible.
+   const rightCloud=i%2===0;
+   x=rightCloud?.61+normal()*.27:normal()*.72;y=rightCloud?-.08+normal()*.32:normal()*.53;z=-1.8+normal()*.8;intensity=.12+Math.random()*.18;
+  }else{
+   x=(Math.random()-.5)*2.6;y=(Math.random()-.5)*2.2;z=-2.8+Math.random()*3.4;intensity=.30+Math.random()*.30;
+  }
+  x=T.MathUtils.clamp(x,-1.45,1.45);y=T.MathUtils.clamp(y,-1.28,1.28);
+  positions.set([x*extent.x,y*extent.y,z],i*3);
+  const c=ember.clone().lerp(rose,.22+Math.random()*.30).lerp(gold,.32+Math.random()*.30);
+  if(i%43===0)c.lerp(ivory,.88);else if(slot<.86)c.lerp(ivory,.25);
+  c.multiplyScalar(intensity);colors.set([c.r,c.g,c.b],i*3);
+ }
+ return style===0?'A Milky Way of wishes':'An endless sea of starlight';
+}
+
+export function createGalaxyDust(root,renderer){
+ const count=innerWidth<600?15000:28000,positions=new Float32Array(count*3),colors=new Float32Array(count*3),haze=new Float32Array(count),geometry=new T.BufferGeometry();
+ for(let i=0;i<count;i++)haze[i]=i%17===0?1:0;
+ geometry.setAttribute('position',new T.BufferAttribute(positions,3));geometry.setAttribute('color',new T.BufferAttribute(colors,3));
+ geometry.setAttribute('aHaze',new T.BufferAttribute(haze,1));
+ const uniforms={uTime:{value:0},uOpacity:{value:0},uPixel:{value:renderer.getPixelRatio()}};
+ const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexColors:true,
+  vertexShader:`attribute float aHaze;uniform float uTime,uOpacity,uPixel;varying vec3 vColor;varying float vAlpha;void main(){vec3 p=position;p+=vec3(sin(uTime*.12+p.y),cos(uTime*.09+p.x),0.0)*.035;vec4 mv=modelViewMatrix*vec4(p,1.0);vColor=color*1.8;vAlpha=uOpacity*mix(.20+.08*sin(uTime*.7+p.x*3.0),.043,aHaze);gl_PointSize=clamp(mix(1.65,24.0,aHaze)*uPixel*(14.0/-mv.z),.75,mix(3.5,42.0,aHaze));gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`varying vec3 vColor;varying float vAlpha;void main(){float d=length(gl_PointCoord-.5)*2.0;if(d>1.0)discard;gl_FragColor=vec4(vColor,vAlpha*exp(-d*d*6.0));}`
+ });const points=new T.Points(geometry,material);points.frustumCulled=false;root.add(points);let opacity=0;
+ return {refresh(style,extent){fillNebula(positions,colors,style,extent);for(let i=2;i<positions.length;i+=3)positions[i]-=1.5;geometry.attributes.position.needsUpdate=true;geometry.attributes.color.needsUpdate=true;},update(time,dt,active){opacity=T.MathUtils.damp(opacity,active?.92:0,2.4,dt);uniforms.uOpacity.value=opacity;uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio();}};
+}
