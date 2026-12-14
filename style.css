@@ -26,6 +26,10 @@ body[data-ending="finale"] .greeting{opacity:0;transition:opacity .8s}
 @media(max-width:600px){#particle-wish.finale{top:49%;width:90%;height:200px}#particle-wish.finale::before{inset:-40px -10px}}
 
 #sky-background{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+#loading{background:transparent;pointer-events:none;text-shadow:0 1px 12px #08060c}
+#interact:disabled{cursor:wait;opacity:.55}
+#error{z-index:10;border:1px solid #d8af7055;border-radius:14px;line-height:1.6}
+#error button{margin-left:8px;padding:7px 14px;border:1px solid #d8af7077;border-radius:20px;background:transparent;color:#f2dcb9;cursor:pointer}
 /* Mobile layout reserves actual screen space for text, sculpture and actions. */
 @media(max-width:600px){
  body{--scene-top:clamp(244px,32svh,276px);--scene-bottom:calc(142px + env(safe-area-inset-bottom,0px))}

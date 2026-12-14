@@ -1,14 +1,11 @@
 import * as T from 'three';
 import { fillNebula } from './nebula.js?v=full-sky-1';
 import { createPortraitSparkles } from './portrait-sparkles.js?v=full-sky-1';
+import { loadParticles } from './particle-data.js';
 
 // A sculpture of discrete gold points. The photograph is never rendered as a texture.
 export async function createPortrait(scene,renderer){
- const [meta,buffer]=await Promise.all([
-  fetch('./assets/portrait-meta.json').then(r=>{if(!r.ok)throw Error('Portrait metadata could not load');return r.json();}),
-  fetch('./assets/portrait-particles.bin').then(r=>{if(!r.ok)throw Error('Portrait particles could not load');return r.arrayBuffer();})
- ]);
- const raw=new Float32Array(buffer),step=innerWidth<600?2:1,count=Math.ceil(meta.count/step),pos=new Float32Array(count*3),col=new Float32Array(count*3),seed=new Float32Array(count*2),detail=new Float32Array(count);
+ const raw=await loadParticles('portrait-particles'),step=1,count=raw.length/8,pos=new Float32Array(count*3),col=new Float32Array(count*3),seed=new Float32Array(count*2),detail=new Float32Array(count);
  for(let i=0;i<count;i++){const k=i*step*8;pos.set(raw.subarray(k,k+3),i*3);col.set(raw.subarray(k+3,k+6),i*3);seed.set([raw[k+6],raw[k+7]],i*2);detail[i]=(raw[k]>-.025&&raw[k]<.67&&raw[k+1]>1.77&&raw[k+1]<2.50)?1:0;}
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(pos,3));geometry.setAttribute('aColor',new T.BufferAttribute(col,3));geometry.setAttribute('aSeed',new T.BufferAttribute(seed,2));geometry.setAttribute('aDetail',new T.BufferAttribute(detail,1));
  const galaxyPos=new Float32Array(count*3),galaxyCol=new Float32Array(count*3);

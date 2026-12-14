@@ -96,3 +96,10 @@ function sleigh(count) {
   return meshShape(count,parts,-.48);
 }
 export function createShapes(count,sources) { return [tree(count),createDog(count,sources.dog),createCorgiButterfly(count,sources),createReindeerCaravan(count,sources.deer,sleigh(count)),gifts(count)]; }
+export function createShape(index,count,sources={}){
+ if(index===0)return tree(count);
+ if(index===1)return createDog(count,sources.dog);
+ if(index===2)return createCorgiButterfly(count,sources);
+ if(index===3)return createReindeerCaravan(count,sources.deer,sleigh(count));
+ return gifts(count);
+}

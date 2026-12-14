@@ -4,31 +4,53 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createShapes } from './shapes.js';
-import { createDog, loadCompanionSources } from './christmas-companions.js';
+import { createShape } from './shapes.js';
+import { createDog } from './christmas-companions.js';
 import { fillNebula, createGalaxyDust } from './nebula.js?v=full-sky-1';
 import { createPortrait, createSnow } from './portrait.js?v=full-sky-1';
 import { ORBIT_FRACTION, samplePortraitOrbit, portraitOrbitGLSL } from './portrait-orbit.js';
 import { BUTTERFLY_START, sampleButterflyFlight, charmMotionGLSL } from './charm-motion.js';
-import { createParticleWishes, createShootingStars } from './wishes.js?v=full-sky-1';
 import { createPortraitSparkles } from './portrait-sparkles.js?v=full-sky-1';
 import { createCoupleStardust } from './ending-atmosphere.js?v=full-sky-1';
 import { nextSceneState } from './story-flow.js';
-import { createMobileSky } from './sky-background.js?v=full-sky-1';
+import { getAmbient } from './ambient.js';
+import { loadParticles } from './particle-data.js';
 
+export async function startScene(){
 const errorBox=document.querySelector('#error');
-function showError(error){errorBox.hidden=false;errorBox.textContent='The magic could not start. Please open this page through the included local server. '+(error.message||error);document.querySelector('#loading').classList.add('ready');}
+function showError(error){console.error(error);errorBox.hidden=false;errorBox.replaceChildren(document.createTextNode('The stars need a little more time. '));const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=()=>location.reload();errorBox.appendChild(retry);document.querySelector('#loading').classList.add('ready');}
 window.addEventListener('error',e=>showError(e.error||e));
 window.addEventListener('unhandledrejection',e=>showError(e.reason));
 
 const sceneElement=document.querySelector('#scene');
 function stageSize(){const r=sceneElement.getBoundingClientRect();return {width:Math.max(1,r.width),height:Math.max(1,r.height)};}
 const mobile=innerWidth<600,count=mobile?23000:34000;
-const companionSources=await loadCompanionSources();
-const shapes=createShapes(count,companionSources);
-const maleUmbrella=createDog(count,companionSources.male);
-for(let i=0;i<maleUmbrella.positions.length;i+=3)maleUmbrella.positions[i]-=.18;
+const shapes=Array(5),companionSources={},pendingShapes=new Map();
+const maleUmbrella={positions:new Float32Array(count*3),colors:new Float32Array(count*3),accent:new Float32Array(count)};
+let malePromise;
+const sourceNames={dog:'dog-particles',deer:'deer-surface',corgi:'corgi-charm-particles',butterfly:'butterfly-charm-particles'};
+async function ensureShape(index){
+ if(shapes[index])return shapes[index];
+ if(!pendingShapes.has(index)){
+  const job=(async()=>{
+   const names=index===1?['dog']:index===2?['corgi','butterfly']:index===3?['deer']:[];
+   await Promise.all(names.map(async name=>{companionSources[name]=await loadParticles(sourceNames[name]);}));
+   return shapes[index]=createShape(index,count,companionSources);
+  })();
+  pendingShapes.set(index,job);job.catch(()=>pendingShapes.delete(index));
+ }
+ return pendingShapes.get(index);
+}
+function ensureMale(){
+ if(!malePromise){malePromise=loadParticles('male-umbrella-particles').then(raw=>{
+  const male=createDog(count,raw);for(let i=0;i<male.positions.length;i+=3)male.positions[i]-=.18;
+  maleUmbrella.positions.set(male.positions);maleUmbrella.colors.set(male.colors);maleUmbrella.accent.set(male.accent);
+  data.attributes.aMaleDetail.needsUpdate=true;
+ }).catch(error=>{malePromise=null;throw error;});}
+ return malePromise;
+}
 const initialShape=Math.max(0,['tree','dog','corgi','reindeer','gifts'].indexOf(new URLSearchParams(location.search).get('shape')||'tree'));
+await ensureShape(initialShape);
 const scene=new T.Scene();
 const camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.1,90);
 const renderer=new T.WebGLRenderer({alpha:true,antialias:false,powerPreference:'high-performance'});
@@ -44,11 +66,10 @@ controls.enableDamping=true;controls.dampingFactor=.045;controls.enablePan=false
 const root=new T.Group();scene.add(root);
 const portrait=await createPortrait(scene,renderer);
 const snow=createSnow(scene,renderer);
-const mobileSky=createMobileSky();
 const maleAuraGroup=new T.Group();maleAuraGroup.position.set(-.28,.13,.20);maleAuraGroup.scale.set(1,1.07,1);scene.add(maleAuraGroup);
 const maleAura=createPortraitSparkles(maleAuraGroup,renderer,false);maleAura.setOpacity(0);
 const coupleDust=createCoupleStardust(scene,renderer);let maleAuraOpacity=0;
-const wishes=createParticleWishes(),shootingStars=createShootingStars();
+const {wishes,shootingStars}=getAmbient();
 document.body.dataset.portraitParticles=String(portrait.count);
 controls.minAzimuthAngle=-.28;controls.maxAzimuthAngle=.28;
 
@@ -221,9 +242,17 @@ function beginTransition(destination,isScatter){
  uniforms.uNebula.value=isScatter?1:0;uniforms.uProgress.value=0;transitionStart=performance.now()/1000;transitioning=true;trails.visible=true;heads.visible=true;refreshTrails();
  document.body.dataset.transition='moving';
 }
-function advance(){
- if(transitioning)return;
+let preparing=false;
+async function advance(){
+ if(transitioning||preparing)return;
  const next=nextSceneState(shapeIndex,phase,shapes.length);
+ if(next.kind==='next'||next.kind==='couple'||next.kind==='restart'){
+  const text=action.textContent;preparing=true;document.querySelector('#interact').disabled=true;
+  action.textContent='Gathering the next wonder…';
+  try{if(next.kind==='couple')await ensureMale();else await ensureShape(next.shape);errorBox.hidden=true;}
+  catch(error){showError(error);return;}
+  finally{preparing=false;document.querySelector('#interact').disabled=false;action.textContent=text;}
+ }
  shapeIndex=next.shape;phase=next.phase;
  document.body.dataset.ending=phase===3?'couple':phase===4?'finale':'none';
  if(next.kind==='restart'){
@@ -319,10 +348,8 @@ function animate(){
  camera.position.x+=lookX-controls.target.x;camera.position.y+=lookY-controls.target.y;controls.target.set(lookX,lookY,0);
  camera.position.sub(controls.target).setLength(distance).add(controls.target);
  orbit.visible=phase!==1&&phase<3;orbit.position.y=(-2.98-root.position.y)/root.scale.y+2.7;orbit.rotation.y+=dt*.035;sky.rotation.z=Math.sin(now*.035)*.014;controls.update();portrait.update(now,dt,camera);updateOrbitFrame();galaxyDust.update(now,dt,phase===1||phase===4);
- maleAuraOpacity=T.MathUtils.damp(maleAuraOpacity,phase===3?1:0,3,dt);maleAura.setOpacity(maleAuraOpacity);maleAuraGroup.quaternion.copy(camera.quaternion);maleAura.update(now);coupleDust.update(now,dt,phase===3);snow.update(now);composer.render();wishes.update(now);
- sky.visible=innerWidth>600;mobileSky.update(now);
+ maleAuraOpacity=T.MathUtils.damp(maleAuraOpacity,phase===3?1:0,3,dt);maleAura.setOpacity(maleAuraOpacity);maleAuraGroup.quaternion.copy(camera.quaternion);maleAura.update(now);coupleDust.update(now,dt,phase===3);snow.update(now);sky.visible=innerWidth>600;composer.render();
  if(now-obstacleRefresh>.5){shootingStars.setSceneExclusions(sceneObstacles());obstacleRefresh=now;}
- shootingStars.update(now);
 }
 form.textContent=titles[shapeIndex];number.textContent=`0${shapeIndex+1} / 0${shapes.length}`;
 if(initialShape===2)wishes.next(12);
@@ -330,3 +357,11 @@ document.body.dataset.ending='none';document.body.dataset.maleParticles=String(c
 document.body.dataset.shapeCount=String(shapes.length);
 document.body.dataset.shape=String(shapeIndex);document.body.dataset.phase='0';document.body.dataset.transition='settled';document.body.dataset.particles=String(count);
 animate();document.querySelector('#loading').classList.add('ready');
+document.body.dataset.sceneReady='true';document.querySelector('#interact').disabled=false;
+document.body.dataset.openingMs=String(Math.round(performance.now()));
+// Fetch one future scene at a time after the first frame, without blocking the opening.
+setTimeout(async()=>{
+ for(const index of [1,2,3,4]){try{await ensureShape(index);}catch{}}
+ try{await ensureMale();}catch{}
+},900);
+}

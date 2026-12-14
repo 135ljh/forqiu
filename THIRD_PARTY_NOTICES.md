@@ -56,3 +56,8 @@ The corgi and butterfly particle reliefs are derived from the user's additional 
 ## User-supplied man holding an umbrella
 
 The final portrait and umbrella are sampled locally from the user's full-body photograph. The checkerboard background is removed; the app renders coordinates and champagne-gold light values from `assets/male-umbrella-particles.bin`, with no photographic texture. The companion is aligned to the woman's sampled ground line and scaled to stand approximately one head taller. The final shared-nebula transformation, particle blessing and surrounding stardust are original code.
+
+
+## fflate 0.8.2
+
+Copyright (c) 2023 Arjun Barrett. MIT License. Used to decode gzip-compressed, quantized particle data. Source: https://github.com/101arrowz/fflate . Full license: [vendor/FFLATE-LICENSE.txt](./vendor/FFLATE-LICENSE.txt).
