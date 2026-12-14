@@ -29,17 +29,17 @@ export function createParticleWishes(){
  const linesForScene=()=>finale?['Merry Christmas','Be happy every day.']:messages[index];
  function targets(){
   const off=document.createElement('canvas');off.width=Math.round(width*2);off.height=Math.round(height*2);const c=off.getContext('2d');
-  const lines=linesForScene(),font=finale?Math.max(27,Math.min(68,width/10.8)):Math.max(13,Math.min(29,width/11.4));
-  c.font=`italic ${font*2}px Georgia`;c.textAlign=finale?'center':'left';c.textBaseline='middle';c.fillStyle='white';
+  const small=innerWidth<600,lines=linesForScene(),font=finale?Math.max(27,Math.min(68,width/10.8)):small?Math.max(16,Math.min(20,width/16)):Math.max(13,Math.min(29,width/11.4));
+  c.font=`italic ${font*2}px Georgia`;c.textAlign=finale||small?'center':'left';c.textBaseline='middle';c.fillStyle='white';
   let fit=1;for(const line of lines)fit=Math.min(fit,(width-6)*2/c.measureText(line).width);c.font=`italic ${font*fit*2}px Georgia`;
-  const spacing=font*fit*1.44,base=height*(finale?.50:.44)-(lines.length-1)*spacing*.5;
-  lines.forEach((line,i)=>c.fillText(line,finale?off.width*.5:4,(base+i*spacing)*2));
+  const spacing=font*fit*1.44,base=height*(finale||small?.50:.44)-(lines.length-1)*spacing*.5;
+  lines.forEach((line,i)=>c.fillText(line,finale||small?off.width*.5:4,(base+i*spacing)*2));
   const pixels=c.getImageData(0,0,off.width,off.height).data,out=[];
   for(let y=0;y<off.height;y+=2)for(let x=0;x<off.width;x+=2){const a=pixels[(y*off.width+x)*4+3];if(a>90)out.push({x:x/2+(Math.random()-.5)*.22,y:y/2+(Math.random()-.5)*.22});}
   return out;
  }
  function rebuild(animate){
-  const dest=targets(),old=points;points=dest.map((p,i)=>{const o=old[i%Math.max(1,old.length)];return {x:p.x,y:p.y,fromX:animate&&o?o.drawX:p.x,fromY:animate&&o?o.drawY:p.y,drawX:p.x,drawY:p.y,bendX:(Math.random()-.5)*width*.80,bendY:(Math.random()-.5)*height*1.05,delay:Math.random()*.22,seed:Math.random(),color:palette[Math.floor(Math.random()*palette.length)]};});
+  const dest=targets(),old=points;points=dest.map((p,i)=>{const o=old[i%Math.max(1,old.length)];return {x:p.x,y:p.y,fromX:animate&&o?o.drawX:p.x,fromY:animate&&o?o.drawY:p.y,drawX:p.x,drawY:p.y,bendX:(Math.random()-.5)*width*.80,bendY:(Math.random()-.5)*height*(innerWidth<600?.40:1.05),delay:Math.random()*.22,seed:Math.random(),color:palette[Math.floor(Math.random()*palette.length)]};});
   start=performance.now()/1000-(animate?0:3);accessible.textContent=linesForScene().join(' ');document.body.dataset.wish=String(index);document.body.dataset.wishText=accessible.textContent;
  }
  function resize(){const r=holder.getBoundingClientRect();width=r.width;height=r.height;dpr=Math.min(devicePixelRatio,2);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);rebuild(false);}
@@ -63,37 +63,39 @@ export function createParticleWishes(){
 }
 
 export function createShootingStars(){
- const canvas=document.querySelector('#shooting-stars'),ctx=canvas.getContext('2d');let width,height,dpr,meteors=[],next=performance.now()/1000+.65,total=0,exclusions=[];
- function resize(){width=innerWidth;height=innerHeight;dpr=Math.min(devicePixelRatio,2);canvas.width=width*dpr;canvas.height=height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);exclusions=Array.from(document.querySelectorAll('.wordmark,.season,h1,.wish,#particle-wish')).map(el=>{const r=el.getBoundingClientRect();return {left:r.left-10,right:r.right+10,top:r.top-8,bottom:r.bottom+8};});}
+ const canvas=document.querySelector('#shooting-stars'),ctx=canvas.getContext('2d');let width,height,dpr,meteors=[],next=performance.now()/1000+.65,total=0,exclusions=[],sceneExclusions=[];
+ function resize(){width=innerWidth;height=innerHeight;dpr=Math.min(devicePixelRatio,2);canvas.width=width*dpr;canvas.height=height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);exclusions=Array.from(document.querySelectorAll('.wordmark,.season,h1,.wish,#particle-wish,#music-toggle,footer')).map(el=>{const r=el.getBoundingClientRect();return {left:r.left-10,right:r.right+10,top:r.top-8,bottom:r.bottom+8};});}
  resize();window.addEventListener('resize',resize);
  function spawn(time){
   const small=width<600,expanded=document.body.dataset.phase==='1';
-  for(let attempt=0;attempt<12;attempt++){
+  for(let attempt=0;attempt<55;attempt++){
    const rightMargin=Math.random()<(expanded?.18:.35);let x,y,dx;
    if(small){
-    x=width*(rightMargin?1.12+Math.random()*.10:.68+Math.random()*.16);
-    y=height*(rightMargin?.23+Math.random()*.025:-.025+Math.random()*.025);
-    dx=-width*(rightMargin?.24+Math.random()*.04:.24+Math.random()*.07);
+    // Longer diagonals also enter through the side sky below the heading.
+    const side=Math.random()<.72,leftSide=Math.random()<.40;
+    x=width*(side?(leftSide?.055+Math.random()*.13:1.04+Math.random()*.30):.76+Math.random()*.28);
+    y=height*(side?.27+Math.random()*.38:.015+Math.random()*.17);
+    dx=-width*(side?(leftSide?.25+Math.random()*.18:.34+Math.random()*.28):.40+Math.random()*.32);
    }else{
     x=width*(rightMargin?1.04+Math.random()*.08:.70+Math.random()*.20);
     y=height*(rightMargin?.18+Math.random()*.13:.015+Math.random()*.05);
     dx=-width*(rightMargin?.18+Math.random()*.06:.18+Math.random()*.07);
    }
-   const dy=-dx*.50;
+   const dy=-dx*(small?.65:.50);
    // All sky meteors share one diagonal. Reserve the lower frame and reject text crossings.
-   if(y+dy>height*.47)continue;
+   if(y+dy>height*(small?.81:.47))continue;
    let blocked=false;
    for(let j=0;j<=16&&!blocked;j++){
     const t=j/16,px=x+dx*t,py=y+dy*t;
-    blocked=exclusions.some(r=>px>r.left&&px<r.right&&py>r.top&&py<r.bottom);
+    blocked=exclusions.concat(sceneExclusions).some(r=>px>r.left&&px<r.right&&py>r.top&&py<r.bottom);
    }
    if(blocked)continue;
-   meteors.push({born:time,duration:1.15+Math.random()*.80,x,y,dx,dy,length:Math.min(210,width*(.12+Math.random()*.09)),seed:Math.random()});
+   meteors.push({born:time,duration:(small?1.55:1.15)+Math.random()*.80,x,y,dx,dy,length:Math.min(210,width*((small?.20:.12)+Math.random()*.09)),seed:Math.random()});
    total++;document.body.dataset.meteors=String(total);return;
   }
  }
- return {update(time){
-  if(time>=next){spawn(time);if(Math.random()<.32)spawn(time+.22+Math.random()*.30);next=time+.70+Math.random()*1.20;}
+ return {setSceneExclusions(boxes){sceneExclusions=boxes;},update(time){
+  if(time>=next){spawn(time);if(Math.random()<.32)spawn(time+.22+Math.random()*.30);next=time+(width<600?.55:.70)+Math.random()*(width<600?.85:1.20);}
   ctx.clearRect(0,0,width,height);ctx.globalCompositeOperation='lighter';meteors=meteors.filter(m=>time-m.born<m.duration);
   for(const m of meteors){if(time<m.born)continue;const t=(time-m.born)/m.duration,fade=Math.sin(Math.PI*t),x=m.x+m.dx*t,y=m.y+m.dy*t,mag=Math.hypot(m.dx,m.dy),vx=m.dx/mag,vy=m.dy/mag;
    const tail=m.length*(.65+.35*fade),tx=x-vx*tail,ty=y-vy*tail,g=ctx.createLinearGradient(tx,ty,x,y);g.addColorStop(0,'rgba(224,167,113,0)');g.addColorStop(.65,`rgba(244,211,167,${fade*.28})`);g.addColorStop(1,`rgba(255,245,222,${fade*.95})`);

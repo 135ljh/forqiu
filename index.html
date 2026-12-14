@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08060c">
-<title>A little Christmas magic</title><link rel="stylesheet" href="./style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08060c">
+<title>A little Christmas magic</title><link rel="stylesheet" href="./style.css?v=mobile-layout-2">
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/"}}</script>
 </head>
 <body>
@@ -12,9 +12,9 @@
 <section class="greeting"><p class="overline">WITH LOVE &amp; A LITTLE STARDUST</p><h1>Merry<br><em>Christmas.</em></h1><div class="rule"></div><p class="wish">May your heart be light, <br>your nights be bright, <br>and every little wish take flight.</p></section>
 <aside id="particle-wish" aria-live="polite"><canvas aria-hidden="true"></canvas><p class="sr-only">May your wishes find their wings.</p></aside>
 <canvas id="shooting-stars" aria-hidden="true"></canvas>
-<audio id="bgm" src="./assets/mistletoe.mp3" preload="metadata" loop></audio>
+<audio id="bgm" src="./assets/mistletoe.mp3" preload="auto" playsinline webkit-playsinline loop></audio>
 <button id="music-toggle" type="button" aria-label="Play Mistletoe background music" aria-pressed="false" title="Mistletoe · Justin Bieber"><span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="music-label">Music off</span></button>
-<aside id="music-invite" aria-label="Background music" hidden><span>A little music, a little magic.<small>Mistletoe · Justin Bieber</small></span><button id="music-enable" type="button">Enable music</button></aside>
-<footer><div class="caption"><span id="number">01 / 05</span><span id="form">The wishing tree</span></div><button id="interact" type="button"><span class="button-star">✧</span><span id="action">Click the Christmas lights to transform</span><span class="arrow">↗</span></button><span class="orbit-hint">CLICK TO RELEASE THE STARS · DRAG TO EXPLORE</span></footer>
+<aside id="music-invite" aria-label="Background music" hidden><span>Tap anywhere for a little music.<small>Mistletoe · Justin Bieber</small></span><button id="music-enable" type="button">Enable music</button></aside>
+<footer><div class="caption"><span id="number">01 / 05</span><span id="form">The wishing tree</span></div><button id="interact" type="button"><span class="button-star" aria-hidden="true">✧</span><span id="action">Click the Christmas lights to transform</span></button><span class="orbit-hint">CLICK TO RELEASE THE STARS · DRAG TO EXPLORE</span></footer>
 <div id="loading" role="status"><i>✧</i><span>Gathering a little stardust…</span></div><div id="error" role="alert" hidden></div>
-<script type="module" src="./music.js"></script><script type="module" src="./app.js"></script></body></html>
+<script type="module" src="./music.js?v=mobile-layout-2"></script><script type="module" src="./app.js?v=mobile-layout-2"></script></body></html>

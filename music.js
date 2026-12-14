@@ -44,8 +44,12 @@ function firstInteraction(event){
  if(event.type==='keydown'&&!['Space','Enter','KeyP'].includes(event.code))return;
  enable();
 }
-document.addEventListener('pointerup',firstInteraction);
-document.addEventListener('keydown',firstInteraction);
+// Invoke play directly inside the trusted gesture, before scene handlers run.
+document.addEventListener('pointerdown',event=>{if(event.pointerType!=='touch')firstInteraction(event);},{capture:true,passive:true});
+document.addEventListener('pointerup',firstInteraction,{capture:true,passive:true});
+document.addEventListener('touchend',firstInteraction,{capture:true,passive:true});
+document.addEventListener('click',firstInteraction,{capture:true});
+document.addEventListener('keydown',firstInteraction,{capture:true});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){revision++;cancelAnimationFrame(frame);audio.pause();audio.volume=0;if(desired)show('suspended');}
  else if(desired)void play();

@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { fillNebula } from './nebula.js';
-import { createPortraitSparkles } from './portrait-sparkles.js';
+import { fillNebula } from './nebula.js?v=mobile-layout-2';
+import { createPortraitSparkles } from './portrait-sparkles.js?v=mobile-layout-2';
 
 // A sculpture of discrete gold points. The photograph is never rendered as a texture.
 export async function createPortrait(scene,renderer){
@@ -13,9 +13,9 @@ export async function createPortrait(scene,renderer){
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(pos,3));geometry.setAttribute('aColor',new T.BufferAttribute(col,3));geometry.setAttribute('aSeed',new T.BufferAttribute(seed,2));geometry.setAttribute('aDetail',new T.BufferAttribute(detail,1));
  const galaxyPos=new Float32Array(count*3),galaxyCol=new Float32Array(count*3);
  geometry.setAttribute('aGalaxy',new T.BufferAttribute(galaxyPos,3));geometry.setAttribute('aGalaxyColor',new T.BufferAttribute(galaxyCol,3));
- const uniforms={uFinale:{value:0},uGalaxyToPortrait:{value:new T.Matrix4()},uTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uEnergy:{value:0}};
+ const uniforms={uStageLight:{value:1},uFinale:{value:0},uGalaxyToPortrait:{value:new T.Matrix4()},uTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uEnergy:{value:0}};
  const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor,aGalaxy,aGalaxyColor;attribute vec2 aSeed;attribute float aDetail;uniform float uTime,uPixel,uEnergy,uFinale;uniform mat4 uGalaxyToPortrait;varying vec3 vColor;varying float vAlpha,vSpark,vDetail;
+  vertexShader:`attribute vec3 aColor,aGalaxy,aGalaxyColor;attribute vec2 aSeed;attribute float aDetail;uniform float uTime,uPixel,uEnergy,uFinale,uStageLight;uniform mat4 uGalaxyToPortrait;varying vec3 vColor;varying float vAlpha,vSpark,vDetail;
    void main(){
     float t=clamp((uFinale-aSeed.y*.10)/.90,0.0,1.0),blend=t*t*(3.0-2.0*t);
     vec3 destination=(uGalaxyToPortrait*vec4(aGalaxy,1.0)).xyz;
@@ -31,7 +31,7 @@ export async function createPortrait(scene,renderer){
     vec3 portraitColor=aColor*mix(1.0,facialTone,vDetail);
     vSpark=step(.973,aSeed.y)*(1.0-vDetail);
     vColor=mix(portraitColor,aGalaxyColor*1.35,blend)*(1.30+vSpark*twinkle*2.2+uEnergy*.16)*mix(1.0,.95,vDetail);
-    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12);
+    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend);
     vec4 mv=modelViewMatrix*vec4(p,1.0);
     float point=(1.15+aSeed.y*1.15+aSeed.x*.45+vSpark*twinkle*2.0)*mix(1.0,.50,vDetail);
     gl_PointSize=clamp(point*uPixel*(12.0/-mv.z),.65,7.5);gl_Position=projectionMatrix*mv;
@@ -57,8 +57,9 @@ export async function createPortrait(scene,renderer){
    for(const x of [-1.07,1.07])for(const y of [-2.85,3.20]){corner.set(x,y,0).applyMatrix4(group.matrixWorld).project(camera);const sx=(corner.x*.5+.5)*rect.width+rect.left,sy=(-corner.y*.5+.5)*rect.height+rect.top;minX=Math.min(minX,sx);maxX=Math.max(maxX,sx);minY=Math.min(minY,sy);maxY=Math.max(maxY,sy);}
    return clientX>=minX-12&&clientX<=maxX+12&&clientY>=minY&&clientY<=maxY;
   },
-  update(time,dt,camera){const age=time-burstTime,target=age<7.8?Math.sin(Math.min(1,age/.45)*Math.PI/2)*Math.min(1,(7.8-age)/2):0;energy=T.MathUtils.damp(energy,target*.35,4,dt);uniforms.uEnergy.value=energy;uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio();const progress=T.MathUtils.clamp((time-finaleStart)/3.0,0,1);
+  update(time,dt,camera){const age=time-burstTime,target=age<7.8?Math.sin(Math.min(1,age/.45)*Math.PI/2)*Math.min(1,(7.8-age)/2):0;energy=T.MathUtils.damp(energy,target*.35,4,dt);uniforms.uEnergy.value=energy;uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*Math.min(1,renderer.domElement.clientHeight/innerHeight);const progress=T.MathUtils.clamp((time-finaleStart)/3.0,0,1);
    uniforms.uFinale.value=finaleFrom+(finaleTarget-finaleFrom)*progress;
+   uniforms.uStageLight.value=innerWidth<600?T.MathUtils.clamp(renderer.domElement.clientHeight/innerHeight*1.4,.58,1):1;
    sparkles.setOpacity(1-uniforms.uFinale.value);sparkles.update(time);group.quaternion.copy(camera.quaternion);
    group.updateMatrixWorld(true);uniforms.uGalaxyToPortrait.value.copy(group.matrixWorld).invert();if(age>=7.8)document.body.dataset.portraitAura=galaxyMode?'galaxy':'idle';},
   dispose(){sparkles.dispose();geometry.dispose();material.dispose();scene.remove(group);}
@@ -74,5 +75,5 @@ export function createSnow(scene,renderer){
  vertexShader:`attribute vec4 aSeed;uniform float uTime,uPixel;varying float vAlpha,vCrystal,vRotation;void main(){vec3 p=position;p.y=9.0-mod(9.0-position.y+uTime*(.22+aSeed.x*.40),18.0);p.x+=sin(uTime*.25+aSeed.y*6.283)*(.16+aSeed.z*.4);p.z+=sin(uTime*.15+aSeed.w*6.283)*.18;vec4 mv=modelViewMatrix*vec4(p,1.0);float nearFlake=step(.89,aSeed.z);gl_PointSize=clamp((2.0+aSeed.z*4.5+nearFlake*7.0)*uPixel*(14.0/-mv.z),1.4,23.0);vCrystal=nearFlake;vRotation=uTime*(.12+aSeed.x*.13)+aSeed.y*6.28;vAlpha=(.24+aSeed.w*.43)*smoothstep(0.0,2.5,9.0-abs(p.y));gl_Position=projectionMatrix*mv;}`,
  fragmentShader:`varying float vAlpha,vCrystal,vRotation;void main(){vec2 p=(gl_PointCoord-.5)*2.0;float r=length(p);if(r>1.0)discard;float a=atan(p.y,p.x)+vRotation;float arms=pow(abs(cos(a*3.0)),28.0);float branch=pow(abs(cos(a*3.0+sin(r*16.0)*.32)),20.0)*smoothstep(.22,.36,r)*(1.0-smoothstep(.65,.9,r));float crystal=(arms*.80+branch*.45)*(1.0-smoothstep(.73,1.0,r))+exp(-r*r*18.0)*.4;float round=exp(-r*r*5.2);float alpha=mix(round,crystal,vCrystal)*vAlpha;gl_FragColor=vec4(.91,.93,1.0,alpha);}`
  });const snow=new T.Points(geo,mat);snow.frustumCulled=false;scene.add(snow);
- return {update(time){uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio();}};
+ return {update(time){uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*Math.min(1,renderer.domElement.clientHeight/innerHeight);}};
 }

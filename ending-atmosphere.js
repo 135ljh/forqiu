@@ -26,5 +26,5 @@ export function createCoupleStardust(scene,renderer){
   fragmentShader:`varying float vAlpha;varying vec3 vColor;void main(){float d=length(gl_PointCoord-.5)*2.0;if(d>1.0)discard;gl_FragColor=vec4(vColor,vAlpha*exp(-d*d*7.0));}`
  });
  const points=new T.Points(geometry,material);points.frustumCulled=false;scene.add(points);let opacity=0;
- return {update(time,dt,active){opacity=T.MathUtils.damp(opacity,active?1:0,2.2,dt);uniforms.uOpacity.value=opacity;uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio();}};
+ return {update(time,dt,active){opacity=T.MathUtils.damp(opacity,active?1:0,2.2,dt);uniforms.uOpacity.value=opacity;uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*Math.min(1,renderer.domElement.clientHeight/innerHeight);}};
 }
