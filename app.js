@@ -6,14 +6,15 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createShapes } from './shapes.js';
 import { createDog, loadCompanionSources } from './christmas-companions.js';
-import { fillNebula, createGalaxyDust } from './nebula.js?v=mobile-layout-2';
-import { createPortrait, createSnow } from './portrait.js?v=mobile-layout-2';
+import { fillNebula, createGalaxyDust } from './nebula.js?v=full-sky-1';
+import { createPortrait, createSnow } from './portrait.js?v=full-sky-1';
 import { ORBIT_FRACTION, samplePortraitOrbit, portraitOrbitGLSL } from './portrait-orbit.js';
 import { BUTTERFLY_START, sampleButterflyFlight, charmMotionGLSL } from './charm-motion.js';
-import { createParticleWishes, createShootingStars } from './wishes.js?v=mobile-layout-2';
-import { createPortraitSparkles } from './portrait-sparkles.js?v=mobile-layout-2';
-import { createCoupleStardust } from './ending-atmosphere.js?v=mobile-layout-2';
+import { createParticleWishes, createShootingStars } from './wishes.js?v=full-sky-1';
+import { createPortraitSparkles } from './portrait-sparkles.js?v=full-sky-1';
+import { createCoupleStardust } from './ending-atmosphere.js?v=full-sky-1';
 import { nextSceneState } from './story-flow.js';
+import { createMobileSky } from './sky-background.js?v=full-sky-1';
 
 const errorBox=document.querySelector('#error');
 function showError(error){errorBox.hidden=false;errorBox.textContent='The magic could not start. Please open this page through the included local server. '+(error.message||error);document.querySelector('#loading').classList.add('ready');}
@@ -43,6 +44,7 @@ controls.enableDamping=true;controls.dampingFactor=.045;controls.enablePan=false
 const root=new T.Group();scene.add(root);
 const portrait=await createPortrait(scene,renderer);
 const snow=createSnow(scene,renderer);
+const mobileSky=createMobileSky();
 const maleAuraGroup=new T.Group();maleAuraGroup.position.set(-.28,.13,.20);maleAuraGroup.scale.set(1,1.07,1);scene.add(maleAuraGroup);
 const maleAura=createPortraitSparkles(maleAuraGroup,renderer,false);maleAura.setOpacity(0);
 const coupleDust=createCoupleStardust(scene,renderer);let maleAuraOpacity=0;
@@ -318,6 +320,7 @@ function animate(){
  camera.position.sub(controls.target).setLength(distance).add(controls.target);
  orbit.visible=phase!==1&&phase<3;orbit.position.y=(-2.98-root.position.y)/root.scale.y+2.7;orbit.rotation.y+=dt*.035;sky.rotation.z=Math.sin(now*.035)*.014;controls.update();portrait.update(now,dt,camera);updateOrbitFrame();galaxyDust.update(now,dt,phase===1||phase===4);
  maleAuraOpacity=T.MathUtils.damp(maleAuraOpacity,phase===3?1:0,3,dt);maleAura.setOpacity(maleAuraOpacity);maleAuraGroup.quaternion.copy(camera.quaternion);maleAura.update(now);coupleDust.update(now,dt,phase===3);snow.update(now);composer.render();wishes.update(now);
+ sky.visible=innerWidth>600;mobileSky.update(now);
  if(now-obstacleRefresh>.5){shootingStars.setSceneExclusions(sceneObstacles());obstacleRefresh=now;}
  shootingStars.update(now);
 }

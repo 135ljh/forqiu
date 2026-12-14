@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { fillNebula } from './nebula.js?v=mobile-layout-2';
-import { createPortraitSparkles } from './portrait-sparkles.js?v=mobile-layout-2';
+import { fillNebula } from './nebula.js?v=full-sky-1';
+import { createPortraitSparkles } from './portrait-sparkles.js?v=full-sky-1';
 
 // A sculpture of discrete gold points. The photograph is never rendered as a texture.
 export async function createPortrait(scene,renderer){
@@ -75,5 +75,5 @@ export function createSnow(scene,renderer){
  vertexShader:`attribute vec4 aSeed;uniform float uTime,uPixel;varying float vAlpha,vCrystal,vRotation;void main(){vec3 p=position;p.y=9.0-mod(9.0-position.y+uTime*(.22+aSeed.x*.40),18.0);p.x+=sin(uTime*.25+aSeed.y*6.283)*(.16+aSeed.z*.4);p.z+=sin(uTime*.15+aSeed.w*6.283)*.18;vec4 mv=modelViewMatrix*vec4(p,1.0);float nearFlake=step(.89,aSeed.z);gl_PointSize=clamp((2.0+aSeed.z*4.5+nearFlake*7.0)*uPixel*(14.0/-mv.z),1.4,23.0);vCrystal=nearFlake;vRotation=uTime*(.12+aSeed.x*.13)+aSeed.y*6.28;vAlpha=(.24+aSeed.w*.43)*smoothstep(0.0,2.5,9.0-abs(p.y));gl_Position=projectionMatrix*mv;}`,
  fragmentShader:`varying float vAlpha,vCrystal,vRotation;void main(){vec2 p=(gl_PointCoord-.5)*2.0;float r=length(p);if(r>1.0)discard;float a=atan(p.y,p.x)+vRotation;float arms=pow(abs(cos(a*3.0)),28.0);float branch=pow(abs(cos(a*3.0+sin(r*16.0)*.32)),20.0)*smoothstep(.22,.36,r)*(1.0-smoothstep(.65,.9,r));float crystal=(arms*.80+branch*.45)*(1.0-smoothstep(.73,1.0,r))+exp(-r*r*18.0)*.4;float round=exp(-r*r*5.2);float alpha=mix(round,crystal,vCrystal)*vAlpha;gl_FragColor=vec4(.91,.93,1.0,alpha);}`
  });const snow=new T.Points(geo,mat);snow.frustumCulled=false;scene.add(snow);
- return {update(time){uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*Math.min(1,renderer.domElement.clientHeight/innerHeight);}};
+ return {update(time){snow.visible=innerWidth>600;uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*Math.min(1,renderer.domElement.clientHeight/innerHeight);}};
 }
