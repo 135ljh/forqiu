@@ -26,15 +26,18 @@ export async function createPortrait(scene,renderer){
     float desktopDetail=1.0-smoothstep(.49,1.28,length(faceOffset));
     vDetail=mix(desktopDetail,aDetail,uCompact)*(1.0-blend);
     float faceLight=dot(aColor,vec3(.2126,.7152,.0722));
+    // Give the dark hair beside the profile a gradual fill while preserving its grain.
+    float hairShadow=desktopDetail*(1.0-smoothstep(.14,.62,faceLight))*(1.0-uCompact)*(1.0-blend);
     float facialTone=mix(.78,1.12,smoothstep(.10,.75,faceLight));
     float phoneTone=mix(.74,1.25,smoothstep(.18,.68,faceLight))/(1.0+.16*max(0.0,faceLight-1.0));
     facialTone=mix(facialTone,phoneTone,uCompact);
-    vec3 portraitColor=aColor*mix(1.0,facialTone,vDetail);
+    vec3 portraitColor=aColor*mix(1.0,facialTone,vDetail)*(1.0+.60*hairShadow);
     vSpark=step(.973,aSeed.y)*(1.0-vDetail);
     vColor=mix(portraitColor,aGalaxyColor*1.35,blend)*(1.30+vSpark*twinkle*2.2+uEnergy*.16)*mix(1.0,.95,vDetail);
     vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend)*(1.0+.16*vDetail*uCompact);
     vec4 mv=modelViewMatrix*vec4(p,1.0);
-    float point=(1.15+aSeed.y*1.15+aSeed.x*.45+vSpark*twinkle*2.0)*mix(1.0,.50,vDetail);
+    float detailSize=mix(1.0,.50,vDetail)+.24*hairShadow;
+    float point=(1.15+aSeed.y*1.15+aSeed.x*.45+vSpark*twinkle*2.0)*detailSize;
     gl_PointSize=clamp(point*uPixel*(12.0/-mv.z),.65+.42*vDetail*uCompact,7.5);gl_Position=projectionMatrix*mv;
    }`,
   fragmentShader:`varying vec3 vColor;varying float vAlpha,vSpark,vDetail;void main(){vec2 uv=gl_PointCoord-.5;float d=length(uv)*2.0;if(d>1.0)discard;float core=exp(-d*d*15.0),halo=exp(-d*d*5.0)*mix(.20,.065,vDetail);float cross=(exp(-abs(uv.x)*65.0)*exp(-abs(uv.y)*12.0)+exp(-abs(uv.y)*65.0)*exp(-abs(uv.x)*12.0))*.16*vSpark;gl_FragColor=vec4(vColor*(1.0+core*.3),vAlpha*(core+halo+cross));}`
