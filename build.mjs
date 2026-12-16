@@ -20,8 +20,8 @@ html=html.replace(/<script type="module" src="\.\/(?:music|app)\.js[^>]*><\/scri
 html=html.replace(/<!-- app-entry:start -->[\s\S]*?<!-- app-entry:end -->/,'');
 html=html.replace('</body>',`<!-- app-entry:start --><script type="module" src="${urlFor(entry)}"></script><!-- app-entry:end --></body>`);
 const preloads=[
- '<link rel="preload" as="fetch" crossorigin href="./assets/portrait-profile-v3.mobile.qp" media="(max-width:600px)">',
- '<link rel="preload" as="fetch" crossorigin href="./assets/portrait-profile-v3.qp" media="(width > 600px)">',
+ '<link rel="preload" as="fetch" crossorigin href="./assets/portrait-profile-v4.mobile.qp" media="(max-width:600px)">',
+ '<link rel="preload" as="fetch" crossorigin href="./assets/portrait-profile-v4.qp" media="(width > 600px)">',
  ...bundles.map(file=>`<link rel="modulepreload" href="${urlFor(file)}">`),
 ];
 html=html.replace(/<!-- startup:start -->[\s\S]*?<!-- startup:end -->\s*/,'');

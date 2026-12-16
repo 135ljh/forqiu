@@ -1,7 +1,7 @@
 import { gunzipSync } from 'fflate';
 
 const inflight=new Map();
-export const PORTRAIT='portrait-profile-v3';
+export const PORTRAIT='portrait-profile-v4';
 
 function decodeProfile(view,count){
  const start=12+7*8;

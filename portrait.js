@@ -29,10 +29,10 @@ export async function createPortrait(scene,renderer){
     float ripple=sin(uTime*1.6-position.y*2.0),twinkle=pow(max(0.0,sin(uTime*1.4+aSeed.y*107.0)),22.0);
     vDetail=aDetail*(1.0-blend);
     float mobileFace=vDetail*uCompact;
-    vec3 portraitColor=aColor*mix(vec3(1.0),vec3(.86,.73,.61),mobileFace);
+    vec3 portraitColor=aColor*mix(vec3(1.0),vec3(1.07,.96,.84),mobileFace);
     vSpark=step(.973,aSeed.y)*(1.0-.91*vDetail);
     vColor=mix(portraitColor,aGalaxyColor*1.35,blend)*(1.30+vSpark*twinkle*2.2+uEnergy*.16);
-    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend)*mix(1.0,.78,vDetail);
+    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend)*mix(1.0,.93,vDetail);
     vec4 mv=modelViewMatrix*vec4(p,1.0);
     float point=(1.15+aSeed.y*1.15+aSeed.x*.45+vSpark*twinkle*2.0)*mix(1.0,.75,vDetail)*mix(1.0,.80,mobileFace);
     vDiameter=clamp(point*uPixel*(12.0/-mv.z),mix(1.50,1.38,mobileFace),7.5);
