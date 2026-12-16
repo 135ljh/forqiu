@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { fillNebula } from './nebula.js?v=full-sky-1';
+import { GALAXY, fillNebula } from './nebula.js';
 import { createPortraitSparkles } from './portrait-sparkles.js?v=full-sky-1';
 import { loadParticles } from './particle-data.js';
 
@@ -45,10 +45,10 @@ export async function createPortrait(scene,renderer){
  return {group,count,
   setFinale(active,extent){
    finaleFrom=uniforms.uFinale.value;finaleTarget=active?1:0;finaleStart=performance.now()/1000;
-   if(active){fillNebula(galaxyPos,galaxyCol,1,extent);geometry.attributes.aGalaxy.needsUpdate=true;geometry.attributes.aGalaxyColor.needsUpdate=true;}
+   if(active){fillNebula(galaxyPos,galaxyCol,GALAXY.SPIRAL,extent);geometry.attributes.aGalaxy.needsUpdate=true;geometry.attributes.aGalaxyColor.needsUpdate=true;}
    document.body.dataset.portraitFinale=String(active);
   },
-  refreshFinale(extent){if(finaleTarget){fillNebula(galaxyPos,galaxyCol,1,extent);geometry.attributes.aGalaxy.needsUpdate=true;geometry.attributes.aGalaxyColor.needsUpdate=true;}},
+  refreshFinale(extent){if(finaleTarget){fillNebula(galaxyPos,galaxyCol,GALAXY.SPIRAL,extent);geometry.attributes.aGalaxy.needsUpdate=true;geometry.attributes.aGalaxyColor.needsUpdate=true;}},
   setGalaxyMode(value){galaxyMode=value;document.body.dataset.portraitGalaxy=String(value);},
   celebrate(){burstTime=performance.now()/1000;bursts++;document.body.dataset.portraitBurst=String(bursts);document.body.dataset.portraitAura='active';},
   hitTest(clientX,clientY,camera,canvas){

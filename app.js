@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createShape } from './shapes.js';
 import { createDog } from './christmas-companions.js';
-import { fillNebula, createGalaxyDust } from './nebula.js?v=full-sky-1';
+import { GALAXY, fillNebula, createGalaxyDust } from './nebula.js';
 import { createPortrait, createSnow } from './portrait.js?v=full-sky-1';
 import { ORBIT_FRACTION, samplePortraitOrbit, portraitOrbitGLSL } from './portrait-orbit.js';
 import { BUTTERFLY_START, sampleButterflyFlight, charmMotionGLSL } from './charm-motion.js';
@@ -194,17 +194,25 @@ function refreshTrails(){
 
 const nebulaPositions=new Float32Array(count*3),nebulaColors=new Float32Array(count*3);
 const galaxyDust=createGalaxyDust(scene,renderer);
-let nebulaIteration=0,nebulaTitle='A spiral galaxy of wishes';
-function nebulaExtent(){
+const sceneGalaxies=[GALAXY.RIBBON,GALAXY.SPIRAL,GALAXY.RIBBON,GALAXY.SPIRAL,GALAXY.HEART];
+const galaxyStyle=()=>phase===4?GALAXY.SPIRAL:sceneGalaxies[shapeIndex];
+function nebulaExtent(style=galaxyStyle()){
  const frame=framingElement.getBoundingClientRect(),halfHeight=sceneFraming().distance*Math.tan(T.MathUtils.degToRad(18));
  const worldPerPixel=halfHeight/Math.max(1,frame.height);
+ const phone=frame.width<=600;
  return {
   x:worldPerPixel*frame.width*1.12,
   y:worldPerPixel*(phase===4?innerHeight:frame.height)*1.08,
-  portraitX:frame.width<=600&&phase===1?portrait.group.position.x:undefined,
+  mobile:phone,
+  portraitX:phase===1&&(phone||style===GALAXY.HEART)?portrait.group.position.x:undefined,
  };
 }
-function makeNebula(){const style=nebulaIteration++,extent=nebulaExtent();nebulaTitle=fillNebula(nebulaPositions,nebulaColors,style,extent);galaxyDust.refresh(style,extent);}
+function makeNebula(){
+ const style=galaxyStyle(),extent=nebulaExtent(style);
+ const title=fillNebula(nebulaPositions,nebulaColors,style,extent);
+ galaxyDust.refresh(style,extent);
+ return title;
+}
 
 // Quiet background stars and two elliptical dust orbits around the sculpture.
 const skyGeo=new T.BufferGeometry(),skyCount=1000,skyP=new Float32Array(skyCount*3),skyC=new Float32Array(skyCount*3);
@@ -260,8 +268,8 @@ function beginTransition(destination,isScatter){
  colorFrom.set(colorTo);
  uniforms.uStyleFrom.value.copy(uniforms.uStyleTo.value);
  uniforms.uScaleFrom.value=uniforms.uScaleTo.value;
- const spiralBesidePortrait=innerWidth<=600&&phase===1&&(nebulaIteration-1)%2===1;
- uniforms.uOrbitLight.value.set(uniforms.uOrbitLight.value.y,spiralBesidePortrait?.60:1);
+ const keepOrbitSubtle=phase===1&&(galaxyStyle()===GALAXY.HEART||(innerWidth<=600&&galaxyStyle()===GALAXY.SPIRAL));
+ uniforms.uOrbitLight.value.set(uniforms.uOrbitLight.value.y,keepOrbitSubtle?.60:1);
  uniforms.uGalaxyReveal.value=innerWidth<=600?0:1;
  to.set(destination.positions);colorTo.set(destination.colors);
  uniforms.uStyleTo.value.set(Number(isScatter),Number(isScatter&&phase!==4),Number(phase===3));
@@ -309,8 +317,9 @@ async function advance(){
  }else{
   wishes.next(next.kind==='next'&&shapeIndex===2?12:undefined);
   if(next.kind==='scatter'){
-   makeNebula();beginTransition({positions:nebulaPositions,colors:nebulaColors},true);
-   action.textContent='轻触，唤回星光';form.textContent=nebulaTitle;
+   form.textContent=makeNebula();
+   beginTransition({positions:nebulaPositions,colors:nebulaColors},true);
+   action.textContent='轻触，唤回星光';
   }else{
    beginTransition(shapes[shapeIndex],false);form.textContent=titles[shapeIndex];
    action.textContent=next.kind==='restore'?'轻触，邂逅下一幕':scatterPrompt;
@@ -359,8 +368,7 @@ function resize(){
  framingRatio=Math.min(1,frameHeight/h);
  renderer.setSize(w,h);composer.setSize(w,h);uniforms.uPixel.value=renderer.getPixelRatio()*framingRatio;uniforms.uViewport.value.set(w,h);
  if((phase===1||phase===4)&&!transitioning){
-  const style=Math.max(0,nebulaIteration-1),extent=nebulaExtent();
-  fillNebula(nebulaPositions,nebulaColors,style,extent);galaxyDust.refresh(style,extent);if(phase===4)portrait.refreshFinale(extent);
+  makeNebula();if(phase===4)portrait.refreshFinale(nebulaExtent());
   to.set(nebulaPositions);colorTo.set(nebulaColors);data.attributes.aTo.needsUpdate=true;data.attributes.aColorTo.needsUpdate=true;
  }
 }

@@ -1,18 +1,67 @@
 import * as T from 'three';
 function normal(){return Math.sqrt(-2*Math.log(Math.max(.00001,Math.random())))*Math.cos(Math.random()*Math.PI*2);}
 const ember=new T.Color('#bd785b'),rose=new T.Color('#e9b2a7'),gold=new T.Color('#efd29b'),ivory=new T.Color('#fff0d4');
+export const GALAXY={RIBBON:'ribbon',SPIRAL:'spiral',HEART:'heart'};
+const titles={
+ [GALAXY.RIBBON]:'A Milky Way of wishes',
+ [GALAXY.SPIRAL]:'An endless sea of starlight',
+ [GALAXY.HEART]:'A heart made of stars',
+};
 
-// An immersive galaxy field: broad dusty arms and diffuse clouds, never geometric rings.
-export function fillNebula(positions,colors,iteration,extent={x:8,y:5}){
- const count=positions.length/3,style=iteration%2;
- const portraitX=style===1?extent.portraitX:undefined;
+function fillHeart(positions,colors,extent){
+ const count=positions.length/3;
+ const radius=Math.min(extent.x*(extent.mobile?.51:.54),extent.y*(extent.mobile?.97:.71));
+ const centerX=extent.x*(extent.mobile?.28:.32);
+ const tilt=-.12,cosTilt=Math.cos(tilt),sinTilt=Math.sin(tilt);
+ const color=new T.Color();
+ for(let i=0;i<count;i++){
+  const share=i/count;
+  const angle=Math.random()*Math.PI*2;
+  const sinAngle=Math.sin(angle),cosAngle=Math.cos(angle);
+  const outlineX=sinAngle**3;
+  const outlineY=(13*cosAngle-5*Math.cos(2*angle)-2*Math.cos(3*angle)-Math.cos(4*angle)+2.5)/16;
+  const front=share<.43,interior=share>=.78;
+  const width=front?.052:interior?.11:.135;
+  // A bright near strand, a broader far strand and wisps that curl toward the center.
+  const band=interior?.30+Math.random()*.55:front?1:.88;
+  const x=outlineX*band+normal()*width;
+  const y=outlineY*band*.92+normal()*width;
+  const zWave=.30*Math.sin(angle+.45)+.15*Math.cos(2*angle);
+  let z=(zWave+(front?.12:-.38)+normal()*(front?.105:.24))*radius;
+  let worldX=centerX+radius*(x*cosTilt-y*sinTilt+.18*zWave);
+  let worldY=radius*(x*sinTilt+y*cosTilt+.06)-.14;
+  let strength=(front?.64:interior?.21:.40)+Math.random()*(front?.48:.34);
+  if(share>=.94){
+   // Faint points extend the star field beyond the heart to both sides of the view.
+   worldX=(Math.random()*2-1)*extent.x*1.16;
+   worldY=(Math.random()*2-1)*extent.y*1.24;
+   z=-radius*(.6+Math.random()*.55);
+   strength*=.50;
+  }
+  const distanceFromPortrait=extent.portraitX===undefined?Infinity:Math.hypot((worldX-extent.portraitX)/1.12,(worldY+.22)/3.1);
+  const portraitClearance=T.MathUtils.smoothstep(distanceFromPortrait,.38,1.40);
+  positions.set([worldX,worldY,z-(1-portraitClearance)*radius*.34],i*3);
+  color.copy(ember).lerp(rose,front?.29:.62).lerp(gold,front?.72:.35);
+  if(i%37===0)color.lerp(ivory,.82);
+  color.multiplyScalar(strength*T.MathUtils.lerp(.12,1,portraitClearance));
+  colors.set([color.r,color.g,color.b],i*3);
+ }
+}
+
+export function fillNebula(positions,colors,style,extent={x:8,y:5}){
+ if(style===GALAXY.HEART){
+  fillHeart(positions,colors,extent);
+  return titles[style];
+ }
+ const count=positions.length/3;
+ const portraitX=style===GALAXY.SPIRAL?extent.portraitX:undefined;
  for(let i=0;i<count;i++){
   const slot=i/count;let x,y,z,intensity;
   if(slot<.10){
    // A soft, offset stellar nursery, spread widely enough to avoid a white point nucleus.
    x=.20+normal()*.12;y=.12+normal()*.09;z=-.8+normal()*.60;intensity=.55+Math.random()*.40;
   }else if(slot<.86){
-   if(style===0){
+   if(style===GALAXY.RIBBON){
     // Thick Milky Way ribbon sweeps from below her left shoulder to the opposite sky.
     const rightCloud=Math.random()<.32;
     const t=rightCloud?.12+Math.pow(Math.random(),.85)*1.02:Math.random()*2.5-1.25,spine=!rightCloud&&Math.random()<.58;
@@ -57,7 +106,7 @@ export function fillNebula(positions,colors,iteration,extent={x:8,y:5}){
   if(i%43===0)c.lerp(ivory,.88);else if(slot<.86)c.lerp(ivory,.25);
   c.multiplyScalar(intensity);colors.set([c.r,c.g,c.b],i*3);
  }
- return style===0?'A Milky Way of wishes':'An endless sea of starlight';
+ return titles[style];
 }
 
 export function createGalaxyDust(root,renderer){
