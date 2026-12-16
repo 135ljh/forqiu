@@ -17,7 +17,7 @@ export async function createPortrait(scene,renderer){
  geometry.setAttribute('aGalaxy',new T.BufferAttribute(galaxyPos,3));geometry.setAttribute('aGalaxyColor',new T.BufferAttribute(galaxyCol,3));
  const uniforms={uStageLight:{value:1},uCompact:{value:0},uFinale:{value:0},uGalaxyToPortrait:{value:new T.Matrix4()},uTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uEnergy:{value:0},uBufferSize:{value:new T.Vector2()}};
  const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor,aGalaxy,aGalaxyColor;attribute vec2 aSeed;attribute float aDetail;uniform float uTime,uPixel,uEnergy,uFinale,uStageLight,uCompact;uniform mat4 uGalaxyToPortrait;uniform vec2 uBufferSize;varying vec3 vColor;varying float vAlpha,vSpark,vDetail,vHead,vDiameter;varying vec2 vPointCenter;
+  vertexShader:`attribute vec3 aColor,aGalaxy,aGalaxyColor;attribute vec2 aSeed;attribute float aDetail;uniform float uTime,uPixel,uEnergy,uFinale,uStageLight,uCompact;uniform mat4 uGalaxyToPortrait;uniform vec2 uBufferSize;varying vec3 vColor;varying float vAlpha,vSpark,vDetail,vDiameter;varying vec2 vPointCenter;
    void main(){
     float t=clamp((uFinale-aSeed.y*.10)/.90,0.0,1.0),blend=t*t*(3.0-2.0*t);
     vec3 destination=(uGalaxyToPortrait*vec4(aGalaxy,1.0)).xyz;
@@ -28,32 +28,25 @@ export async function createPortrait(scene,renderer){
     p.z+=sin(uTime*.7+aSeed.y*13.0)*.004;
     float ripple=sin(uTime*1.6-position.y*2.0),twinkle=pow(max(0.0,sin(uTime*1.4+aSeed.y*107.0)),22.0);
     vDetail=aDetail*(1.0-blend);
-    vHead=smoothstep(1.37,1.70,position.y)*(1.0-blend);
-    float hair=vHead*(1.0-aDetail);
-    float face=vHead*aDetail;
-    // Hair and shoulders share the warmer, more varied grains used on the rest of the portrait.
-    float grainLight=mix(.42,1.53,pow(aSeed.x,.86));
-    vec3 portraitColor=aColor*mix(vec3(1.0),vec3(1.04,.77,.56)*grainLight,hair);
-    vSpark=step(.973,aSeed.y)*(1.0-.85*face);
+    float mobileFace=vDetail*uCompact;
+    vec3 portraitColor=aColor*mix(vec3(1.0),vec3(.86,.73,.61),mobileFace);
+    vSpark=step(.973,aSeed.y)*(1.0-.91*vDetail);
     vColor=mix(portraitColor,aGalaxyColor*1.35,blend)*(1.30+vSpark*twinkle*2.2+uEnergy*.16);
-    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend)*(1.0+.16*vDetail*uCompact)*mix(1.0,.71,face);
+    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend)*mix(1.0,.78,vDetail);
     vec4 mv=modelViewMatrix*vec4(p,1.0);
-    float point=(1.15+aSeed.y*1.15+aSeed.x*.45+vSpark*twinkle*2.0)*mix(1.0,.77,vDetail);
-    vDiameter=clamp(point*uPixel*(12.0/-mv.z),.65,7.5);
+    float point=(1.15+aSeed.y*1.15+aSeed.x*.45+vSpark*twinkle*2.0)*mix(1.0,.75,vDetail)*mix(1.0,.80,mobileFace);
+    vDiameter=clamp(point*uPixel*(12.0/-mv.z),mix(1.50,1.38,mobileFace),7.5);
     gl_Position=projectionMatrix*mv;
     vPointCenter=(gl_Position.xy/gl_Position.w*.5+.5)*uBufferSize;
-    gl_PointSize=mix(vDiameter,max(4.0,vDiameter+2.0),step(.001,vHead));
+    gl_PointSize=vDiameter+2.0;
    }`,
-  fragmentShader:`varying vec3 vColor;varying float vAlpha,vSpark,vDetail,vHead,vDiameter;varying vec2 vPointCenter;
+  fragmentShader:`varying vec3 vColor;varying float vAlpha,vSpark,vDetail,vDiameter;varying vec2 vPointCenter;
    void main(){
-    vec2 uv=gl_PointCoord-.5;
-    // Evaluate head grains around their unsnapped screen position to keep contrast stable while dragging.
-    float face=min(vHead,vDetail);
-    float minDiameter=mix(1.54,2.0,vHead>.001?face/vHead:0.0);
-    if(vHead>.001)uv=(gl_FragCoord.xy-vPointCenter)/mix(vDiameter,max(minDiameter,vDiameter),vHead);
+    // Use one subpixel particle kernel from the top of the hair to the shoes.
+    vec2 uv=(gl_FragCoord.xy-vPointCenter)/vDiameter;
     float d=length(uv)*2.0;if(d>1.0)discard;
-    float core=exp(-d*d*mix(15.0,8.5,face));
-    float halo=exp(-d*d*5.0)*mix(.20,.075,max(.7*face,vDetail));
+    float core=exp(-d*d*11.0);
+    float halo=exp(-d*d*5.0)*mix(.18,.055,vDetail);
     float cross=(exp(-abs(uv.x)*65.0)*exp(-abs(uv.y)*12.0)+exp(-abs(uv.y)*65.0)*exp(-abs(uv.x)*12.0))*.16*vSpark;
     gl_FragColor=vec4(vColor*(1.0+core*.3),vAlpha*(core+halo+cross));
    }`

@@ -1,4 +1,4 @@
-"""Build the portrait v2 packs from the locally masked source photograph."""
+"""Build the portrait packs from the locally masked source photograph."""
 from pathlib import Path
 import gzip
 import struct
@@ -9,7 +9,7 @@ from PIL import Image
 from scipy.stats import qmc
 
 
-ASSETS = Path('outputs/assets')
+ASSETS = Path(__file__).resolve().parents[1] / 'assets'
 SOURCE = ASSETS / 'person-new-fullbody-cutout.png'
 # The visible skin is bounded by the strands falling over the forehead and jaw.
 # Pixel coordinates refer to the 679 px wide reference cutout.
@@ -28,7 +28,7 @@ def softstep(value, low, high):
 def resample(body, mobile):
     photo = np.array(Image.open(SOURCE).convert('RGBA'))
     height, width = photo.shape[:2]
-    top_height = round(height * .26)
+    top_height = round(height * .34)
     rgba = photo[:top_height]
     alpha = rgba[:, :, 3]
     subject = alpha > 104
@@ -39,14 +39,18 @@ def resample(body, mobile):
     skin = np.zeros(subject.shape, np.uint8)
     cv2.fillPoly(skin, [np.rint(FACE * width / 679).astype(np.int32)], 255)
     skin = cv2.GaussianBlur(skin.astype(np.float32) / 255, (0, 0), 4.2)
+    profile = np.zeros(subject.shape, np.uint8)
+    path = np.rint(FACE[1:11] * width / 679).astype(np.int32)
+    cv2.polylines(profile, [path], False, 255, 3)
+    profile = cv2.GaussianBlur(profile.astype(np.float32) / 255, (0, 0), 2)
     y_grid = np.arange(top_height, dtype=np.float32)[:, None]
-    head_mix = 1 - softstep(y_grid, height * .205, height * .26)
+    head_mix = 1 - softstep(y_grid, height * .155, height * .34)
     distance = cv2.distanceTransform(subject.astype(np.uint8), cv2.DIST_L2, 5)
     outline = np.exp(-distance / 4.5)
-    density = head_mix * (.50 + .32 * skin + .12 * outline)
+    density = head_mix * (.50 + (.07 if mobile else .22) * skin + .25 * outline + .26 * profile)
     rng = np.random.default_rng(208 if mobile else 94)
     body_y = (.5 - body[:, 1] / 5.45) * height
-    body = body[rng.random(len(body)) < softstep(body_y, height * .205, height * .26)].copy()
+    body = body[rng.random(len(body)) < softstep(body_y, height * .155, height * .34)].copy()
     body[:, 6] = 0
     # Scrambled samples cover the surface without a rectangular lattice.
     samples = qmc.Sobol(d=3, scramble=True, seed=17 if mobile else 61).random_base2(16)
@@ -60,15 +64,15 @@ def resample(body, mobile):
     tone = smooth_gray[iy, ix]
     edge = outline[iy, ix]
     micro = np.clip(tone - large[iy, ix], -.10, .10)
-    hair_light = .072 + .32 * np.sqrt(tone) + .24 * edge
-    skin_light = .068 + 1.21 * tone + 1.05 * micro
+    hair_light = .095 + .41 * np.sqrt(tone) + .41 * edge
+    skin_light = .046 + (.84 if mobile else 1.07) * tone + 1.20 * micro + .31 * profile[iy, ix]
     light = ((1 - skin_weight) * hair_light + skin_weight * skin_light) * rng.uniform(.88, 1.12, len(px))
     row_max = np.maximum(1, distance.max(axis=1))
     relief = .045 + .15 * np.sqrt(distance[iy, ix] / row_max[iy])
     # A shallow continuous face relief keeps the source alignment as the view tilts.
     z = relief + skin_weight * (.036 + .052 * tone) + rng.normal(0, .004, len(px))
-    gold = np.array([1.29, .98, .62])
-    ivory = np.array([1.33, 1.05, .73])
+    gold = np.array([1.32, .86, .44])
+    ivory = np.array([1.31, .98, .66])
     color = (gold + (ivory - gold) * skin_weight[:, None]) * light[:, None]
     points = np.column_stack([(px - width / 2) * (5.45 / height),
                               (.5 - py / height) * 5.45, z, color,
@@ -88,7 +92,7 @@ def pack(points, target):
     low, high = fields.min(axis=0), fields.max(axis=0)
     step = (high - low) / np.array([65535, 65535, 65535, 255, 255, 255, 255])
     quantized = np.rint((fields - low) / np.where(step > 0, step, 1))
-    header = struct.pack('<4sII', b'QIU2', len(fields), 8)
+    header = struct.pack('<4sII', b'QIU2', len(fields), points.shape[1])
     header += low.astype('<f4').tobytes() + step.astype('<f4').tobytes()
     xyz = quantized[:, :3].astype('<u2').T.copy()
     deltas = np.diff(xyz, prepend=np.zeros((3, 1), dtype='<u2'), axis=1)
@@ -102,4 +106,4 @@ if __name__ == '__main__':
     original = np.fromfile(ASSETS / 'portrait-particles.bin', dtype='<f4').reshape(-1, 8)
     for mobile in (True, False):
         points = resample(original[::2] if mobile else original, mobile)
-        pack(points, ASSETS / f"portrait-profile-v2{'.mobile' if mobile else ''}.qp")
+        pack(points, ASSETS / f"portrait-profile-v3{'.mobile' if mobile else ''}.qp")

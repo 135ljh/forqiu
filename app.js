@@ -142,7 +142,13 @@ const particles=new T.Points(data,particleMaterial);particles.frustumCulled=fals
 // Trails reuse the same particle and cubic path. No screen-space accumulation or unrelated endpoints.
 const meteorCount=mobile?170:260,segments=mobile?20:28,trailGeo=new T.BufferGeometry(),trailVertices=meteorCount*segments*6;
 const trailArrays={};
-for(const [key,size] of [['position',3],['aFrom',3],['aTo',3],['aC1',3],['aC2',3],['aColorFrom',3],['aColorTo',3],['aSeed',4],['aPart',1],['aLag',1],['aEdge',1]]){trailArrays[key]=new Float32Array(trailVertices*size);trailGeo.setAttribute(key,new T.BufferAttribute(trailArrays[key],size));}
+function allocateTrails(){
+ if(trailGeo.hasAttribute('position'))return;
+ for(const [key,size] of [['position',3],['aFrom',3],['aTo',3],['aC1',3],['aC2',3],['aColorFrom',3],['aColorTo',3],['aSeed',4],['aPart',1],['aLag',1],['aEdge',1]]){
+  trailArrays[key]=new Float32Array(trailVertices*size);
+  trailGeo.setAttribute(key,new T.BufferAttribute(trailArrays[key],size));
+ }
+}
 const meteorIds=Array.from({length:meteorCount},(_,i)=>Math.floor((i+.5)*count/meteorCount));
 const trailMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
  vertexShader:motionGLSL+`attribute float aLag,aEdge;uniform vec2 uViewport;varying vec3 vColor;varying float vAlpha,vEdge;
@@ -181,12 +187,19 @@ const headMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:fa
 });
 const heads=new T.Points(headGeo,headMaterial);heads.frustumCulled=false;heads.visible=false;scene.add(heads);
 function refreshTrails(){
+ allocateTrails();
  let v=0;
  const endpoints=[0,0,1,0,1,1],edges=[-1,1,-1,1,1,-1];
- for(const id of meteorIds){for(let j=0;j<segments;j++){for(let vertex=0;vertex<6;vertex++,v++){const endpoint=endpoints[vertex];
-  for(const name of ['aFrom','aTo','aC1','aC2','aColorFrom','aColorTo']){trailArrays[name].set(data.attributes[name].array.subarray(id*3,id*3+3),v*3);}
-  trailArrays.aPart[v]=parts[id];trailArrays.aSeed.set(seeds.subarray(id*4,id*4+4),v*4);trailArrays.aLag[v]=(j+endpoint)/segments;trailArrays.aEdge[v]=edges[vertex];
- }}}
+ const vectorNames=['aFrom','aTo','aC1','aC2','aColorFrom','aColorTo'];
+ for(const id of meteorIds){
+  const vectors=vectorNames.map(name=>data.attributes[name].array.subarray(id*3,id*3+3));
+  const seed=seeds.subarray(id*4,id*4+4);
+  for(let j=0;j<segments;j++)for(let vertex=0;vertex<6;vertex++,v++){
+   for(let k=0;k<vectorNames.length;k++)trailArrays[vectorNames[k]].set(vectors[k],v*3);
+   trailArrays.aPart[v]=parts[id];trailArrays.aSeed.set(seed,v*4);
+   trailArrays.aLag[v]=(j+endpoints[vertex])/segments;trailArrays.aEdge[v]=edges[vertex];
+  }
+ }
  for(const key of Object.keys(trailArrays))trailGeo.attributes[key].needsUpdate=true;
  for(let m=0;m<meteorCount;m++){const id=meteorIds[m];for(const key of ['aFrom','aTo','aC1','aC2','aColorFrom','aColorTo'])headGeo.attributes[key].array.set(data.attributes[key].array.subarray(id*3,id*3+3),m*3);headGeo.attributes.aPart.array[m]=parts[id];headGeo.attributes.aSeed.array.set(seeds.subarray(id*4,id*4+4),m*4);}
  for(const key of Object.keys(headGeo.attributes))headGeo.attributes[key].needsUpdate=true;
@@ -292,15 +305,20 @@ function beginTransition(destination,isScatter){
  document.body.dataset.transition='moving';
 }
 let preparing=false;
+const advanceButton=document.querySelector('#interact');
+function preloadUpcoming(){
+ if(shapeIndex===shapes.length-1){void ensureMale().catch(()=>{});return;}
+ void ensureShape(shapeIndex+1).catch(()=>{});
+}
 async function advance(){
  if(transitioning||preparing)return;
  const next=nextSceneState(shapeIndex,phase,shapes.length);
  if(next.kind==='next'||next.kind==='couple'||next.kind==='restart'){
-  const text=action.textContent;preparing=true;document.querySelector('#interact').disabled=true;
+  preparing=true;advanceButton.disabled=true;advanceButton.setAttribute('aria-busy','true');
   action.textContent='星光正在赶来…';
   try{if(next.kind==='couple')await ensureMale();else await ensureShape(next.shape);errorBox.hidden=true;}
-  catch(error){showError(error);return;}
-  finally{preparing=false;document.querySelector('#interact').disabled=false;action.textContent=text;}
+  catch(error){console.warn('Scene asset request failed',error);action.textContent='加载未完成，轻触重试';return;}
+  finally{preparing=false;advanceButton.disabled=false;advanceButton.removeAttribute('aria-busy');}
  }
  shapeIndex=next.shape;phase=next.phase;
  document.body.dataset.ending=phase===3?'couple':phase===4?'finale':'none';
@@ -327,9 +345,10 @@ async function advance(){
  }
  number.textContent=`0${shapeIndex+1} / 0${shapes.length}`;
  document.body.dataset.shape=String(shapeIndex);document.body.dataset.phase=String(phase);
+ if(next.kind==='next'||next.kind==='restart'||next.kind==='scatter')preloadUpcoming();
 }
 
-document.querySelector('#interact').addEventListener('click',advance);
+advanceButton.addEventListener('click',advance);
 window.addEventListener('keydown',e=>{if(e.target!==document.body)return;if(e.code==='KeyP'&&phase>=3){advance();return;}if(e.code==='KeyP'){portrait.celebrate();wishes.next();return;}if(e.code==='Space'||e.code==='Enter'){e.preventDefault();advance();}});
 let down=null,moved=false;
 renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];moved=false;});
@@ -367,6 +386,7 @@ function resize(){
  camera.setViewOffset(w,frameHeight,0,viewport.top-frame.top,w,h);
  framingRatio=Math.min(1,frameHeight/h);
  renderer.setSize(w,h);composer.setSize(w,h);uniforms.uPixel.value=renderer.getPixelRatio()*framingRatio;uniforms.uViewport.value.set(w,h);
+ if(mobile){const bloomScale=renderer.getPixelRatio()*.68;bloom.setSize(Math.round(w*bloomScale),Math.round(h*bloomScale));}
  if((phase===1||phase===4)&&!transitioning){
   makeNebula();if(phase===4)portrait.refreshFinale(nebulaExtent());
   to.set(nebulaPositions);colorTo.set(nebulaColors);data.attributes.aTo.needsUpdate=true;data.attributes.aColorTo.needsUpdate=true;
@@ -426,11 +446,7 @@ document.body.dataset.ending='none';document.body.dataset.maleParticles=String(c
 document.body.dataset.shapeCount=String(shapes.length);
 document.body.dataset.shape=String(shapeIndex);document.body.dataset.phase='0';document.body.dataset.transition='settled';document.body.dataset.particles=String(count);
 animate();document.querySelector('#loading').classList.add('ready');
-document.body.dataset.sceneReady='true';document.querySelector('#interact').disabled=false;
+document.body.dataset.sceneReady='true';advanceButton.disabled=false;
 document.body.dataset.openingMs=String(Math.round(performance.now()));
-// Fetch one future scene at a time after the first frame, without blocking the opening.
-setTimeout(async()=>{
- for(const index of [1,2,3,4]){try{await ensureShape(index);}catch{}}
- try{await ensureMale();}catch{}
-},900);
+setTimeout(preloadUpcoming,1200);
 }

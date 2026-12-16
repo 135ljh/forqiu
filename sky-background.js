@@ -10,6 +10,11 @@ export function createMobileSky(){
   for(const y of [-11,-18]){brush.moveTo(0,y);brush.lineTo(-5,y-5);brush.moveTo(0,y);brush.lineTo(5,y-5);}
   brush.stroke();brush.restore();
  }
+ const softFlake=document.createElement('canvas');softFlake.width=softFlake.height=32;
+ const glowBrush=softFlake.getContext('2d');
+ const glow=glowBrush.createRadialGradient(16,16,0,16,16,16);
+ glow.addColorStop(0,'#f1f2fa');glow.addColorStop(.22,'#d9e0ee');glow.addColorStop(1,'#d9e0ee00');
+ glowBrush.fillStyle=glow;glowBrush.fillRect(0,0,32,32);
  function resize(){
   width=innerWidth;height=innerHeight;active=width<=600;
   if(!active){ctx.clearRect(0,0,canvas.width,canvas.height);return;}
@@ -30,7 +35,7 @@ export function createMobileSky(){
    const y=(f.y+time*f.speed)%(height+28)-14,x=f.x+Math.sin(time*.24+f.seed)*9;
    ctx.globalAlpha=f.a*quiet(x,y);
    if(f.crystal){const size=f.size*3.1;ctx.save();ctx.translate(x,y);ctx.rotate(time*.09+f.seed);ctx.drawImage(crystal,-size/2,-size/2,size,size);ctx.restore();}
-   else{const r=f.size*.64,g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'#f1f2fa');g.addColorStop(.22,'#d9e0ee');g.addColorStop(1,'#d9e0ee00');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+   else{const radius=f.size*.64;ctx.drawImage(softFlake,x-radius,y-radius,radius*2,radius*2);}
   }
   ctx.globalAlpha=1;
  }};
