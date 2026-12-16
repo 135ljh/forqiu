@@ -305,7 +305,7 @@ async function advance(){
  shapeIndex=next.shape;phase=next.phase;
  document.body.dataset.ending=phase===3?'couple':phase===4?'finale':'none';
  if(next.kind==='restart'){
-  wishes.setFinale(false);wishes.next(0);portrait.setFinale(false);
+  wishes.setFinale(false,0);portrait.setFinale(false);
   beginTransition(shapes[0],false);action.textContent=scatterPrompt;form.textContent=titles[0];
  }else if(next.kind==='finale'){
   makeNebula();portrait.setFinale(true,nebulaExtent());wishes.setFinale(true);

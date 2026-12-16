@@ -29,9 +29,14 @@ export async function createPortrait(scene,renderer){
     float ripple=sin(uTime*1.6-position.y*2.0),twinkle=pow(max(0.0,sin(uTime*1.4+aSeed.y*107.0)),22.0);
     vDetail=aDetail*(1.0-blend);
     vHead=smoothstep(1.37,1.70,position.y)*(1.0-blend);
-    vSpark=step(.973,aSeed.y)*(1.0-.85*vHead);
-    vColor=mix(aColor,aGalaxyColor*1.35,blend)*(1.30+vSpark*twinkle*2.2+uEnergy*.16);
-    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend)*(1.0+.16*vDetail*uCompact)*mix(1.0,.71,vHead);
+    float hair=vHead*(1.0-aDetail);
+    float face=vHead*aDetail;
+    // Hair and shoulders share the warmer, more varied grains used on the rest of the portrait.
+    float grainLight=mix(.42,1.53,pow(aSeed.x,.86));
+    vec3 portraitColor=aColor*mix(vec3(1.0),vec3(1.04,.77,.56)*grainLight,hair);
+    vSpark=step(.973,aSeed.y)*(1.0-.85*face);
+    vColor=mix(portraitColor,aGalaxyColor*1.35,blend)*(1.30+vSpark*twinkle*2.2+uEnergy*.16);
+    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend)*(1.0+.16*vDetail*uCompact)*mix(1.0,.71,face);
     vec4 mv=modelViewMatrix*vec4(p,1.0);
     float point=(1.15+aSeed.y*1.15+aSeed.x*.45+vSpark*twinkle*2.0)*mix(1.0,.77,vDetail);
     vDiameter=clamp(point*uPixel*(12.0/-mv.z),.65,7.5);
@@ -43,10 +48,12 @@ export async function createPortrait(scene,renderer){
    void main(){
     vec2 uv=gl_PointCoord-.5;
     // Evaluate head grains around their unsnapped screen position to keep contrast stable while dragging.
-    if(vHead>.001)uv=(gl_FragCoord.xy-vPointCenter)/mix(vDiameter,max(2.0,vDiameter),vHead);
+    float face=min(vHead,vDetail);
+    float minDiameter=mix(1.54,2.0,vHead>.001?face/vHead:0.0);
+    if(vHead>.001)uv=(gl_FragCoord.xy-vPointCenter)/mix(vDiameter,max(minDiameter,vDiameter),vHead);
     float d=length(uv)*2.0;if(d>1.0)discard;
-    float core=exp(-d*d*mix(15.0,8.5,vHead));
-    float halo=exp(-d*d*5.0)*mix(.20,.075,max(.7*vHead,vDetail));
+    float core=exp(-d*d*mix(15.0,8.5,face));
+    float halo=exp(-d*d*5.0)*mix(.20,.075,max(.7*face,vDetail));
     float cross=(exp(-abs(uv.x)*65.0)*exp(-abs(uv.y)*12.0)+exp(-abs(uv.y)*65.0)*exp(-abs(uv.x)*12.0))*.16*vSpark;
     gl_FragColor=vec4(vColor*(1.0+core*.3),vAlpha*(core+halo+cross));
    }`

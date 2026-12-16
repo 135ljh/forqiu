@@ -26,7 +26,7 @@ const preloads=[
 ];
 html=html.replace(/<!-- startup:start -->[\s\S]*?<!-- startup:end -->\s*/,'');
 html=html.replace('</head>',`<!-- startup:start -->\n${preloads.join('\n')}\n<!-- startup:end -->\n</head>`);
-html=html.replace(/style\.css\?v=[^"']+/,'style.css?v=smooth-sky-1');
+html=html.replace(/style\.css\?v=[^"']+/,'style.css?v=wish-grains-1');
 html=html.replace('preload="auto"','preload="none"').replace('src="./assets/mistletoe.mp3"','src="./assets/mistletoe-lite.mp3"');
 html=html.replace('<button id="interact" type="button">','<button id="interact" type="button" disabled>');
 await writeFile(path.join(root,'index.html'),html);
