@@ -12,11 +12,20 @@ const result=await esbuild.build({
  nodePaths:options.nodePaths||[],
 });
 const entry=Object.entries(result.metafile.outputs).find(([,v])=>v.entryPoint&&path.basename(v.entryPoint)==='bootstrap.js')[0];
+const bundles=Object.keys(result.metafile.outputs).filter(file=>file.endsWith('.js'));
+const urlFor=file=>`./${path.relative(root,path.resolve(file)).replaceAll('\\','/')}`;
 let html=await readFile(path.join(root,'index.html'),'utf8');
 html=html.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/,'');
 html=html.replace(/<script type="module" src="\.\/(?:music|app)\.js[^>]*><\/script>/g,'');
 html=html.replace(/<!-- app-entry:start -->[\s\S]*?<!-- app-entry:end -->/,'');
-html=html.replace('</body>',`<!-- app-entry:start --><script type="module" src="./${path.relative(root,path.resolve(entry)).replaceAll('\\','/')}"></script><!-- app-entry:end --></body>`);
+html=html.replace('</body>',`<!-- app-entry:start --><script type="module" src="${urlFor(entry)}"></script><!-- app-entry:end --></body>`);
+const preloads=[
+ '<link rel="preload" as="fetch" crossorigin href="./assets/portrait-profile-v2.mobile.qp" media="(max-width:600px)">',
+ '<link rel="preload" as="fetch" crossorigin href="./assets/portrait-profile-v2.qp" media="(width > 600px)">',
+ ...bundles.map(file=>`<link rel="modulepreload" href="${urlFor(file)}">`),
+];
+html=html.replace(/<!-- startup:start -->[\s\S]*?<!-- startup:end -->\s*/,'');
+html=html.replace('</head>',`<!-- startup:start -->\n${preloads.join('\n')}\n<!-- startup:end -->\n</head>`);
 html=html.replace(/style\.css\?v=[^"']+/,'style.css?v=smooth-sky-1');
 html=html.replace('preload="auto"','preload="none"').replace('src="./assets/mistletoe.mp3"','src="./assets/mistletoe-lite.mp3"');
 html=html.replace('<button id="interact" type="button">','<button id="interact" type="button" disabled>');

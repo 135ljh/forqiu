@@ -1,9 +1,9 @@
 import './music.js';
 import { getAmbient } from './ambient.js';
-import { loadParticles } from './particle-data.js';
+import { loadParticles, PORTRAIT } from './particle-data.js';
 getAmbient();
 document.body.dataset.firstSkyMs=String(Math.round(performance.now()));
-void loadParticles('portrait-particles').catch(()=>{});
+void loadParticles(PORTRAIT).catch(()=>{});
 function failed(error){
  console.error(error);document.querySelector('#loading').classList.add('ready');
  const box=document.querySelector('#error');box.hidden=false;

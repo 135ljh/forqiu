@@ -1,10 +1,34 @@
 import { gunzipSync } from 'fflate';
 
 const inflight=new Map();
+export const PORTRAIT='portrait-profile-v2';
+
+function decodeProfile(view,count){
+ const start=12+7*8;
+ if(view.getUint32(8,true)!==8||view.byteLength!==start+count*10)throw Error('Incomplete portrait data');
+ const points=new Float32Array(count*8);
+ for(let axis=0;axis<3;axis++){
+  const min=view.getFloat32(12+axis*4,true),step=view.getFloat32(40+axis*4,true);
+  let previous=0;
+  for(let i=0;i<count;i++){
+   const offset=axis*count+i;
+   previous=(previous+view.getUint8(start+offset)+(view.getUint8(start+3*count+offset)<<8))&65535;
+   points[i*8+axis]=min+previous*step;
+  }
+ }
+ for(let column=3;column<7;column++){
+  const min=view.getFloat32(12+column*4,true),step=view.getFloat32(40+column*4,true);
+  for(let i=0;i<count;i++)points[i*8+column]=min+view.getUint8(start+(column+3)*count+i)*step;
+ }
+ for(let i=0;i<count;i++)points[i*8+7]=(Math.imul(i+1,0x9e3779b1)>>>0)/4294967296;
+ return points;
+}
 export function decodeParticles(compressed){
  const bytes=gunzipSync(new Uint8Array(compressed)),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
- if(view.getUint32(0,true)!==0x31554951)throw Error('Invalid particle data');
- const count=view.getUint32(4,true),stride=view.getUint32(8,true),start=12+stride*8;
+ const format=view.getUint32(0,true),count=view.getUint32(4,true);
+ if(format===0x32554951&&count)return decodeProfile(view,count);
+ if(format!==0x31554951)throw Error('Invalid particle data');
+ const stride=view.getUint32(8,true),start=12+stride*8;
  if(!count||stride<7||stride>8||bytes.byteLength!==start+count*stride*2)throw Error('Incomplete particle data');
  const out=new Float32Array(count*stride);
  for(let column=0;column<stride;column++){
@@ -16,7 +40,7 @@ export function decodeParticles(compressed){
  return out;
 }
 export function loadParticles(name){
- const variant=innerWidth<600?'.mobile':name==='portrait-particles'?'-desktop':'';
+ const variant=innerWidth<=600?'.mobile':'';
  const url=`./assets/${name}${variant}.qp`;
  if(!inflight.has(url)){
   const request=(async()=>{
