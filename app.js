@@ -14,9 +14,9 @@ import { createPortraitSparkles } from './portrait-sparkles.js?v=full-sky-1';
 import { createCoupleStardust } from './ending-atmosphere.js?v=full-sky-1';
 import { nextSceneState } from './story-flow.js';
 import { getAmbient } from './ambient.js';
-import { loadParticles } from './particle-data.js';
+import { deerSurface } from './story-data.js';
 
-export async function startScene(){
+export async function startScene(sources,report){
 const errorBox=document.querySelector('#error');
 function showError(error){console.error(error);errorBox.hidden=false;errorBox.replaceChildren(document.createTextNode('The stars need a little more time. '));const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=()=>location.reload();errorBox.appendChild(retry);document.querySelector('#loading').classList.add('ready');}
 window.addEventListener('error',e=>showError(e.error||e));
@@ -24,33 +24,21 @@ window.addEventListener('unhandledrejection',e=>showError(e.reason));
 
 const sceneElement=document.querySelector('#scene');
 const framingElement=document.querySelector('#scene-framing');
-const mobile=innerWidth<=600,count=mobile?23000:34000;
-const shapes=Array(5),companionSources={},pendingShapes=new Map();
-const maleUmbrella={positions:new Float32Array(count*3),colors:new Float32Array(count*3),accent:new Float32Array(count)};
-let malePromise;
-const sourceNames={dog:'dog-particles',deer:'deer-surface',corgi:'corgi-charm-particles',butterfly:'butterfly-charm-particles'};
-async function ensureShape(index){
- if(shapes[index])return shapes[index];
- if(!pendingShapes.has(index)){
-  const job=(async()=>{
-   const names=index===1?['dog']:index===2?['corgi','butterfly']:index===3?['deer']:[];
-   await Promise.all(names.map(async name=>{companionSources[name]=await loadParticles(sourceNames[name]);}));
-   return shapes[index]=createShape(index,count,companionSources);
-  })();
-  pendingShapes.set(index,job);job.catch(()=>pendingShapes.delete(index));
- }
- return pendingShapes.get(index);
+const mobile=sources.mobile,count=mobile?23000:34000;
+// Prepare every destination before enabling the first tap. Nothing in advance()
+// accesses the network or has to rebuild a model mid-transition.
+const shapes=[];
+sources.deer=deerSurface(count);
+for(let i=0;i<5;i++){
+ shapes.push(createShape(i,count,sources));
+ report(91+i);
+ if(i===2||i===3)await new Promise(resolve=>setTimeout(resolve,0));
 }
-function ensureMale(){
- if(!malePromise){malePromise=loadParticles('umbrella-v5').then(raw=>{
-  const male=createDog(count,raw);for(let i=0;i<male.positions.length;i+=3)male.positions[i]-=.18;
-  maleUmbrella.positions.set(male.positions);maleUmbrella.colors.set(male.colors);maleUmbrella.accent.set(male.accent);
-  data.attributes.aMaleDetail.needsUpdate=true;
- }).catch(error=>{malePromise=null;throw error;});}
- return malePromise;
-}
+const maleUmbrella=createDog(count,sources.male);
+for(let i=0;i<maleUmbrella.positions.length;i+=3)maleUmbrella.positions[i]-=.18;
+report(96);
 const initialShape=Math.max(0,['tree','dog','corgi','reindeer','gifts'].indexOf(new URLSearchParams(location.search).get('shape')||'tree'));
-await ensureShape(initialShape);
+
 const scene=new T.Scene();
 const camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.1,90);
 const renderer=new T.WebGLRenderer({alpha:true,antialias:false,powerPreference:'high-performance'});
@@ -64,7 +52,9 @@ const bloom=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.46,.58,.8
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.dampingFactor=.045;controls.enablePan=false;controls.enableZoom=false;controls.minPolarAngle=Math.PI*.30;controls.maxPolarAngle=Math.PI*.65;
 const root=new T.Group();scene.add(root);
-const portrait=await createPortrait(scene,renderer);
+const portrait=createPortrait(scene,renderer,sources.portrait);
+sources=null;
+report(98);
 const snow=createSnow(scene,renderer);
 const maleAuraGroup=new T.Group();maleAuraGroup.position.set(-.28,.13,.20);maleAuraGroup.scale.set(1,1.07,1);scene.add(maleAuraGroup);
 const maleAura=createPortraitSparkles(maleAuraGroup,renderer,false);maleAura.setOpacity(0);
@@ -341,22 +331,10 @@ function beginTransition(destination,isScatter){
  transitionStart=performance.now()/1000;
  document.body.dataset.transition='moving';
 }
-let preparing=false;
 const advanceButton=document.querySelector('#interact');
-function preloadUpcoming(){
- if(shapeIndex===shapes.length-1){void ensureMale().catch(()=>{});return;}
- void ensureShape(shapeIndex+1).catch(()=>{});
-}
-async function advance(){
- if(transitioning||preparing)return;
+function advance(){
+ if(transitioning||advanceButton.disabled)return;
  const next=nextSceneState(shapeIndex,phase,shapes.length);
- if(next.kind==='next'||next.kind==='couple'||next.kind==='restart'){
-  preparing=true;advanceButton.disabled=true;advanceButton.setAttribute('aria-busy','true');
-  action.textContent='星光正在赶来…';
-  try{if(next.kind==='couple')await ensureMale();else await ensureShape(next.shape);errorBox.hidden=true;}
-  catch(error){console.warn('Scene asset request failed',error);action.textContent='加载未完成，轻触重试';return;}
-  finally{preparing=false;advanceButton.disabled=false;advanceButton.removeAttribute('aria-busy');}
- }
  shapeIndex=next.shape;phase=next.phase;
  document.body.dataset.ending=phase===3?'couple':phase===4?'finale':'none';
  if(next.kind==='restart'){
@@ -382,7 +360,7 @@ async function advance(){
  }
  number.textContent=`0${shapeIndex+1} / 0${shapes.length}`;
  document.body.dataset.shape=String(shapeIndex);document.body.dataset.phase=String(phase);
- if(next.kind==='next'||next.kind==='restart'||next.kind==='scatter')preloadUpcoming();
+
 }
 
 advanceButton.addEventListener('click',advance);
@@ -493,8 +471,8 @@ if(initialShape===2)wishes.next(12);
 document.body.dataset.ending='none';document.body.dataset.maleParticles=String(count);
 document.body.dataset.shapeCount=String(shapes.length);
 document.body.dataset.shape=String(shapeIndex);document.body.dataset.phase='0';document.body.dataset.transition='settled';document.body.dataset.particles=String(count);
-animate();document.querySelector('#loading').classList.add('ready');
+animate();report(100);
 document.body.dataset.sceneReady='true';advanceButton.disabled=false;
 document.body.dataset.openingMs=String(Math.round(performance.now()));
-setTimeout(preloadUpcoming,1200);
+
 }

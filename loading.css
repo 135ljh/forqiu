@@ -1,0 +1,19 @@
+#loading{isolation:isolate;pointer-events:auto;background:radial-gradient(ellipse 65% 50% at 50% 42%,#30192380,transparent),#09070e;gap:0;transition:opacity .48s;overflow:hidden;color:#ffdfb1}
+#loading.ready{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s,visibility 0s .45s}
+#loading::before,#loading::after{content:"";position:absolute;inset:-100px 0;z-index:-1;opacity:.6;background-image:radial-gradient(1px 1px at 8% 13%,#fff7dc,transparent),radial-gradient(1.3px 1.3px at 28% 84%,#fbd199,transparent),radial-gradient(1px 1px at 62% 36%,#f5d8a6,transparent),radial-gradient(1px 1px at 83% 73%,#fff8d5,transparent);background-size:183px 157px,239px 201px,137px 225px,121px 167px;animation:drift 14s linear infinite alternate}
+#loading::after{transform:scale(-1);opacity:.4;animation-delay:-7s;animation-duration:21s}
+#loading svg{width:min(160px,40vw,26vh);height:auto;overflow:visible;filter:drop-shadow(0 0 8px #ffb45766)}
+#loading .tip-star{fill:#fff3cc;filter:drop-shadow(0 0 5px #ffc577);animation:softshine 1.7s ease-in-out infinite alternate}
+#loading .garland{stroke-dasharray:.3 4;stroke-linecap:round;animation:lighttrail 4s linear infinite}
+#loading .dedication{margin:18px 0 28px;font:italic 32px/1.2 Georgia,serif;letter-spacing:-.035em;color:#ffe5c4}
+#load-box{width:min(65vw,275px)}
+#load-meter{height:2px;border-radius:2px;background:#f0c89429}
+#load-meter b{position:relative;display:block;height:100%;width:var(--level,0%);transition:width .17s ease-out;background:linear-gradient(90deg,#a6653b,#f4bd80 65%,#fff4cf);box-shadow:0 0 10px #ffb56f77}
+#load-meter b::after{content:"✦";position:absolute;right:0;top:50%;transform:translate(50%,-50%);color:#fff2cf;font:16px Georgia,serif;text-shadow:0 0 9px #ffc571,0 0 16px #ffc571}
+#load-info{display:flex;justify-content:space-between;align-items:center;margin-top:16px;color:#cdb397;font:12px/1.55 "Songti SC",SimSun,serif;letter-spacing:.08em}
+#load-percent{font:italic 13px Georgia,serif;font-variant-numeric:tabular-nums;color:#f3d4b4}
+#load-retry{margin-top:20px;border:1px solid #dcb77c66;padding:10px 24px;color:#ffdbb2;background:#ffffff06;border-radius:28px;cursor:pointer;font:14px "Songti SC",SimSun,serif}
+@keyframes lighttrail{to{stroke-dashoffset:-43}}
+@keyframes softshine{to{opacity:.45}}
+@keyframes drift{to{background-position:17px 85px,0 64px,-10px 45px,5px 75px}}
+@media(prefers-reduced-motion:reduce){#loading *,#loading::before,#loading::after{animation:none!important}}

@@ -4,14 +4,34 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08060c">
 <title>Merry Christmas, Qiu</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23eabc79' d='M16 0Q17 15 32 16Q17 17 16 32Q15 17 0 16Q15 15 16 0'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=winter-light-5">
 <!-- startup:start -->
-<link rel="preload" as="fetch" crossorigin href="./assets/portrait-profile-v5.mobile.qp" media="(max-width:600px)">
-<link rel="preload" as="fetch" crossorigin href="./assets/portrait-profile-v5.qp" media="(width > 600px)">
-<link rel="modulepreload" href="./dist/bootstrap-5SIZ6NAF.js">
-<link rel="modulepreload" href="./dist/app-UIAX6W3R.js">
-<link rel="modulepreload" href="./dist/chunk-MG6XXAEF.js">
+<link rel="preload" as="fetch" crossorigin href="./dist/story-8f24bee86781.bin" media="(min-width:601px)">
+<link rel="preload" as="fetch" crossorigin href="./dist/story-249d979f8950.bin" media="(max-width:600px)">
+<link rel="modulepreload" href="./dist/bootstrap-T723XXTU.js">
+<link rel="modulepreload" href="./dist/app-TTDMVI5B.js">
+<link rel="modulepreload" href="./dist/chunk-N22DXIDZ.js">
+<style>#loading{isolation:isolate;pointer-events:auto;background:radial-gradient(ellipse 65% 50% at 50% 42%,#30192380,transparent),#09070e;gap:0;transition:opacity .48s;overflow:hidden;color:#ffdfb1}
+#loading.ready{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s,visibility 0s .45s}
+#loading::before,#loading::after{content:"";position:absolute;inset:-100px 0;z-index:-1;opacity:.6;background-image:radial-gradient(1px 1px at 8% 13%,#fff7dc,transparent),radial-gradient(1.3px 1.3px at 28% 84%,#fbd199,transparent),radial-gradient(1px 1px at 62% 36%,#f5d8a6,transparent),radial-gradient(1px 1px at 83% 73%,#fff8d5,transparent);background-size:183px 157px,239px 201px,137px 225px,121px 167px;animation:drift 14s linear infinite alternate}
+#loading::after{transform:scale(-1);opacity:.4;animation-delay:-7s;animation-duration:21s}
+#loading svg{width:min(160px,40vw,26vh);height:auto;overflow:visible;filter:drop-shadow(0 0 8px #ffb45766)}
+#loading .tip-star{fill:#fff3cc;filter:drop-shadow(0 0 5px #ffc577);animation:softshine 1.7s ease-in-out infinite alternate}
+#loading .garland{stroke-dasharray:.3 4;stroke-linecap:round;animation:lighttrail 4s linear infinite}
+#loading .dedication{margin:18px 0 28px;font:italic 32px/1.2 Georgia,serif;letter-spacing:-.035em;color:#ffe5c4}
+#load-box{width:min(65vw,275px)}
+#load-meter{height:2px;border-radius:2px;background:#f0c89429}
+#load-meter b{position:relative;display:block;height:100%;width:var(--level,0%);transition:width .17s ease-out;background:linear-gradient(90deg,#a6653b,#f4bd80 65%,#fff4cf);box-shadow:0 0 10px #ffb56f77}
+#load-meter b::after{content:"✦";position:absolute;right:0;top:50%;transform:translate(50%,-50%);color:#fff2cf;font:16px Georgia,serif;text-shadow:0 0 9px #ffc571,0 0 16px #ffc571}
+#load-info{display:flex;justify-content:space-between;align-items:center;margin-top:16px;color:#cdb397;font:12px/1.55 "Songti SC",SimSun,serif;letter-spacing:.08em}
+#load-percent{font:italic 13px Georgia,serif;font-variant-numeric:tabular-nums;color:#f3d4b4}
+#load-retry{margin-top:20px;border:1px solid #dcb77c66;padding:10px 24px;color:#ffdbb2;background:#ffffff06;border-radius:28px;cursor:pointer;font:14px "Songti SC",SimSun,serif}
+@keyframes lighttrail{to{stroke-dashoffset:-43}}
+@keyframes softshine{to{opacity:.45}}
+@keyframes drift{to{background-position:17px 85px,0 64px,-10px 45px,5px 75px}}
+@media(prefers-reduced-motion:reduce){#loading *,#loading::before,#loading::after{animation:none!important}}
+</style>
 <!-- startup:end -->
 </head>
-<body>
+<body aria-busy="true">
 <div class="atmosphere" aria-hidden="true"></div>
 <canvas id="sky-background" aria-hidden="true"></canvas>
 <main id="scene" aria-label="Interactive Christmas particles"><div id="scene-framing" aria-hidden="true"></div></main>
@@ -24,5 +44,46 @@
 <button id="music-toggle" type="button" aria-label="播放背景音乐" aria-pressed="false" title="Mistletoe · Justin Bieber" lang="zh-CN"><span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="music-label">开启音乐</span></button>
 <aside id="music-invite" aria-label="背景音乐" lang="zh-CN" hidden><span>轻触页面，让旋律响起<small lang="en">Mistletoe · Justin Bieber</small></span><button id="music-enable" type="button">开启音乐</button></aside>
 <footer><div class="caption"><span id="number">01 / 05</span><span id="form">The wishing tree</span></div><button id="interact" type="button" lang="zh-CN" disabled><span class="button-star" aria-hidden="true">✧</span><span id="action">轻触，让星光散开</span></button><span class="orbit-hint" lang="zh-CN">点击释放星光 · 拖动探索</span></footer>
-<div id="loading" role="status"><i>✧</i><span>Gathering a little stardust…</span></div><div id="error" role="alert" hidden></div>
-<!-- app-entry:start --><script type="module" src="./dist/bootstrap-5SIZ6NAF.js"></script><!-- app-entry:end --></body></html>
+<div id="loading" lang="zh-CN">
+ <svg aria-hidden="true" viewBox="0 0 160 166">
+  <defs>
+   <linearGradient id="thread" x1="0" y1="1" x2=".75" y2=".1">
+    <stop stop-color="#b97039"/><stop offset=".46" stop-color="#f8c281"/><stop offset="1" stop-color="#fff0ce"/>
+   </linearGradient>
+   <path id="spool" d="M80 25 C106 35 49 46 67 51 S124 57 95 64 S34 75 58 83 S142 87 111 99 S17 111 41 124 S157 123 128 139 Q91 157 34 146"/>
+   <path id="spark" d="M0-9 Q1-1 6 0 Q1 1 0 9 Q-1 1-6 0 Q-1-1 0-9"/>
+  </defs>
+  <g fill="none" stroke="url(#thread)">
+   <use href="#spool" stroke-width=".75" opacity=".83"/>
+   <use href="#spool" class="garland" stroke-width="1.9"/>
+   <path d="M80 27 C61 35 108 46 93 52 S42 61 61 66 S131 76 102 84 S24 91 50 101 S145 116 120 125 S42 129 28 139" stroke-dasharray="1 3" opacity=".63"/>
+  </g>
+  <g fill="#f3c589" stroke="none">
+   <use href="#spark" transform="translate(68 49) scale(.52)"/>
+   <use href="#spark" transform="translate(108 76) scale(.48)"/>
+   <use href="#spark" transform="translate(48 96) scale(.62)"/>
+   <use href="#spark" transform="translate(126 118) scale(.7)"/>
+   <use href="#spark" transform="translate(80 127) scale(.46)"/>
+   <use href="#spark" transform="translate(24 75) scale(.34)"/>
+   <use href="#spark" transform="translate(129 47) scale(.29)"/>
+  </g>
+  <use class="tip-star" href="#spark" transform="translate(80 13) scale(1.5)"/>
+ </svg>
+ <div class="dedication" lang="en">For Qiu</div>
+ <div id="load-box">
+  <div id="load-meter" role="progressbar" aria-label="圣诞夜准备进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><b></b></div>
+  <div id="load-info"><div id="load-note" role="status">正在为你准备圣诞惊喜</div><div id="load-percent">0%</div></div>
+ </div>
+ <button id="load-retry" type="button" hidden>重新连接</button>
+</div>
+<script>
+window.openingWatch=setTimeout(function(){
+ if(document.body.dataset.sceneReady==='true')return;
+ var b=document.getElementById('load-retry');
+ if(!b.hidden)return;
+ document.getElementById('load-note').textContent='网络有点慢，可以重新连接';
+ b.hidden=false;b.onclick=function(){location.reload()};
+},16000);
+</script>
+<div id="error" role="alert" hidden></div>
+<!-- app-entry:start --><script type="module" src="./dist/bootstrap-T723XXTU.js"></script><!-- app-entry:end --></body></html>

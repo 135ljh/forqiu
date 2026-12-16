@@ -1,11 +1,11 @@
 import * as T from 'three';
 import { GALAXY, fillNebula } from './nebula.js';
 import { createPortraitSparkles } from './portrait-sparkles.js?v=full-sky-1';
-import { loadParticles, PORTRAIT } from './particle-data.js';
+
 
 // A sculpture of discrete gold points. The photograph is never rendered as a texture.
-export async function createPortrait(scene,renderer){
- const raw=await loadParticles(PORTRAIT),count=raw.length/8,pos=new Float32Array(count*3),col=new Float32Array(count*3),seed=new Float32Array(count*2),detail=new Float32Array(count);
+export function createPortrait(scene,renderer,raw){
+ const count=raw.length/8,pos=new Float32Array(count*3),col=new Float32Array(count*3),seed=new Float32Array(count*2),detail=new Float32Array(count);
  for(let i=0;i<count;i++){
   const k=i*8;
   pos.set(raw.subarray(k,k+3),i*3);col.set(raw.subarray(k+3,k+6),i*3);

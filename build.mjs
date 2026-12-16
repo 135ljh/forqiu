@@ -1,10 +1,31 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 export async function buildSite(esbuild, options={}){
 const root=path.dirname(fileURLToPath(import.meta.url));
 await mkdir(path.join(root,'dist'),{recursive:true});
+// Concatenate the original gzip streams without re-sampling or transcoding.
+const editions=[];
+for(const mobile of [false,true]){
+ const parts=[],files=[];
+ for(const [key,stem] of Object.entries({portrait:'portrait-profile-v5',dog:'dog-particles',corgi:'corgi-charm-particles',butterfly:'butterfly-charm-particles',male:'umbrella-v5'})){
+  const compact=mobile&&!['portrait','male'].includes(key);
+  const url='./assets/'+stem+(compact?'-compact':'')+(mobile?'.mobile':'')+'.qp';
+  const part=await readFile(path.join(root,url));
+  let checksum=0;
+  for(const byte of part)checksum=(Math.imul(checksum,31)+byte)>>>0;
+  files.push({key,url,size:part.length,checksum});parts.push(part);
+ }
+ const pack=Buffer.concat(parts);
+ const hash=createHash('sha256').update(pack).digest('hex').slice(0,12);
+ const url='./dist/story-'+hash+'.bin';
+ await writeFile(path.join(root,url),pack);
+ editions.push({url,mobile,files});
+ console.log(url,pack.length);
+}
 const result=await esbuild.build({
+ loader:{'.qp':'binary'},define:{STORY_PACKS:JSON.stringify(editions)},
  entryPoints:[path.join(root,'bootstrap.js')],outdir:path.join(root,'dist'),bundle:true,
  splitting:true,format:'esm',target:['es2020'],minify:true,metafile:true,
  entryNames:'[name]-[hash]',chunkNames:'[name]-[hash]',legalComments:'linked',
@@ -20,12 +41,12 @@ html=html.replace(/<script type="module" src="\.\/(?:music|app)\.js[^>]*><\/scri
 html=html.replace(/<!-- app-entry:start -->[\s\S]*?<!-- app-entry:end -->/,'');
 html=html.replace('</body>',`<!-- app-entry:start --><script type="module" src="${urlFor(entry)}"></script><!-- app-entry:end --></body>`);
 const preloads=[
- '<link rel="preload" as="fetch" crossorigin href="./assets/portrait-profile-v5.mobile.qp" media="(max-width:600px)">',
- '<link rel="preload" as="fetch" crossorigin href="./assets/portrait-profile-v5.qp" media="(width > 600px)">',
+ ...editions.map(({url,mobile})=>`<link rel="preload" as="fetch" crossorigin href="${url}" media="${mobile?'(max-width:600px)':'(min-width:601px)'}">`),
  ...bundles.map(file=>`<link rel="modulepreload" href="${urlFor(file)}">`),
 ];
 html=html.replace(/<!-- startup:start -->[\s\S]*?<!-- startup:end -->\s*/,'');
-html=html.replace('</head>',`<!-- startup:start -->\n${preloads.join('\n')}\n<!-- startup:end -->\n</head>`);
+const loading=await readFile(path.join(root,'loading.css'),'utf8');
+html=html.replace('</head>',`<!-- startup:start -->\n${preloads.join('\n')}\n<style>${loading}</style>\n<!-- startup:end -->\n</head>`);
 html=html.replace(/style\.css\?v=[^"']+/,'style.css?v=winter-light-5');
 html=html.replace('preload="auto"','preload="none"').replace('src="./assets/mistletoe.mp3"','src="./assets/mistletoe-lite.mp3"');
 html=html.replace('<button id="interact" type="button">','<button id="interact" type="button" disabled>');

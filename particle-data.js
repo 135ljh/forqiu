@@ -1,8 +1,5 @@
 import { gunzipSync } from 'fflate';
 
-const inflight=new Map();
-export const PORTRAIT='portrait-profile-v5';
-
 // QIU3 stores the integrated light and depth of each grain, not source pixels.
 function decodeGold(view,count){
  if(view.byteLength!==8+count*7)throw Error('Incomplete gold particles');
@@ -60,50 +57,4 @@ export function decodeParticles(compressed){
  // Deer material IDs must remain exact integers; portrait seeds stay continuous.
  if(stride===7)for(let i=6;i<out.length;i+=stride)out[i]=Math.round(out[i]);
  return out;
-}
-const compactCompanions=new Set(['dog-particles','deer-surface','corgi-charm-particles','butterfly-charm-particles','male-umbrella-particles']);
-
-async function fetchParticles(url,retry){
- const controller=new AbortController();
- let timer;
- function allowMoreTime(){
-  clearTimeout(timer);
-  timer=setTimeout(()=>controller.abort(),retry?14000:9500);
- }
- allowMoreTime();
- try{
-  const options={signal:controller.signal};
-  if(retry)options.cache='reload';
-  const response=await fetch(url,options);
-  if(!response.ok)throw Error(`Particle data: ${response.status}`);
-  if(!response.body?.getReader)return decodeParticles(await response.arrayBuffer());
-  const reader=response.body.getReader(),chunks=[];
-  let size=0;
-  allowMoreTime();
-  for(;;){
-   const {done,value}=await reader.read();
-   if(done)break;
-   chunks.push(value);size+=value.byteLength;allowMoreTime();
-  }
-  const bytes=new Uint8Array(size);
-  let offset=0;
-  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
-  return decodeParticles(bytes.buffer);
- }finally{clearTimeout(timer);controller.abort();}
-}
-
-export function loadParticles(name){
- const variant=innerWidth<=600?'.mobile':'';
- const stem=variant&&compactCompanions.has(name)?`${name}-compact`:name;
- const url=`./assets/${stem}${variant}.qp`;
- if(!inflight.has(url)){
-  const request=(async()=>{
-   for(let attempt=0;attempt<2;attempt++){
-    try{return await fetchParticles(url,attempt>0);}
-    catch(error){if(attempt===1)throw error;}
-   }
-  })();
-  inflight.set(url,request);request.catch(()=>inflight.delete(url));
- }
- return inflight.get(url);
 }
