@@ -270,7 +270,7 @@ function beginTransition(destination,isScatter){
  uniforms.uScaleFrom.value=uniforms.uScaleTo.value;
  const keepOrbitSubtle=phase===1&&(galaxyStyle()===GALAXY.HEART||(innerWidth<=600&&galaxyStyle()===GALAXY.SPIRAL));
  uniforms.uOrbitLight.value.set(uniforms.uOrbitLight.value.y,keepOrbitSubtle?.60:1);
- uniforms.uGalaxyReveal.value=innerWidth<=600?0:1;
+ uniforms.uGalaxyReveal.value=0;
  to.set(destination.positions);colorTo.set(destination.colors);
  uniforms.uStyleTo.value.set(Number(isScatter),Number(isScatter&&phase!==4),Number(phase===3));
  uniforms.uFlutterTarget.value=Number(!isScatter&&shapeIndex===2);
@@ -412,7 +412,7 @@ function animate(){
  sky.rotation.z=Math.sin(now*.035)*.014;controls.update();portrait.update(now,dt,camera,framingRatio);
  uniforms.uPortraitFrame.value.copy(portrait.group.matrixWorld);
  const galaxyVisible=phase===1||phase===4;
- const reveal=innerWidth<=600?T.MathUtils.smoothstep(now-transitionStart-transitionDuration,0,.60):1;
+ const reveal=T.MathUtils.smoothstep(now-transitionStart-transitionDuration,0,.60);
  uniforms.uGalaxyReveal.value=galaxyVisible?reveal:0;
  galaxyDust.update(now,dt,uniforms.uGalaxyReveal.value);
  maleAuraOpacity=T.MathUtils.damp(maleAuraOpacity,phase===3?(innerWidth<=600?.68:.84):0,3,dt);

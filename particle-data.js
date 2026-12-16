@@ -16,7 +16,7 @@ export function decodeParticles(compressed){
  return out;
 }
 export function loadParticles(name){
- const variant=innerWidth<600?'.mobile':'';
+ const variant=innerWidth<600?'.mobile':name==='portrait-particles'?'-desktop':'';
  const url=`./assets/${name}${variant}.qp`;
  if(!inflight.has(url)){
   const request=(async()=>{

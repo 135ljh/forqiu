@@ -22,7 +22,9 @@ export async function createPortrait(scene,renderer){
     float s=1.0-blend;vec3 p=s*s*s*position+3.0*s*s*blend*c1+3.0*s*blend*blend*c2+blend*blend*blend*destination;
     p.z+=sin(uTime*.7+aSeed.y*13.0)*.004;
     float ripple=sin(uTime*1.6-position.y*2.0),twinkle=pow(max(0.0,sin(uTime*1.4+aSeed.y*107.0)),22.0);
-    vDetail=aDetail*(1.0-blend);
+    vec2 faceOffset=vec2((position.x-.24-.21*(position.y-2.12))/.34,(position.y-2.12)/.42);
+    float desktopDetail=1.0-smoothstep(.49,1.28,length(faceOffset));
+    vDetail=mix(desktopDetail,aDetail,uCompact)*(1.0-blend);
     float faceLight=dot(aColor,vec3(.2126,.7152,.0722));
     float facialTone=mix(.78,1.12,smoothstep(.10,.75,faceLight));
     float phoneTone=mix(.74,1.25,smoothstep(.18,.68,faceLight))/(1.0+.16*max(0.0,faceLight-1.0));
