@@ -109,14 +109,19 @@ export function fillNebula(positions,colors,style,extent={x:8,y:5}){
  return titles[style];
 }
 
-export function createGalaxyDust(root,renderer){
+export function createGalaxyDust(root,renderer,focus={value:new T.Vector3()}){
  const count=innerWidth<600?15000:28000,positions=new Float32Array(count*3),colors=new Float32Array(count*3),haze=new Float32Array(count),geometry=new T.BufferGeometry();
  for(let i=0;i<count;i++)haze[i]=i%17===0?1:0;
  geometry.setAttribute('position',new T.BufferAttribute(positions,3));geometry.setAttribute('color',new T.BufferAttribute(colors,3));
  geometry.setAttribute('aHaze',new T.BufferAttribute(haze,1));
- const uniforms={uTime:{value:0},uOpacity:{value:0},uPixel:{value:renderer.getPixelRatio()}};
+ const uniforms={uFocus:focus,uAspect:{value:1},uTime:{value:0},uOpacity:{value:0},uPixel:{value:renderer.getPixelRatio()}};
  const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexColors:true,
-  vertexShader:`attribute float aHaze;uniform float uTime,uOpacity,uPixel;varying vec3 vColor;varying float vAlpha;void main(){vec3 p=position;p+=vec3(sin(uTime*.12+p.y),cos(uTime*.09+p.x),0.0)*.035;vec4 mv=modelViewMatrix*vec4(p,1.0);vColor=color*1.8;vAlpha=uOpacity*mix(.20+.08*sin(uTime*.7+p.x*3.0),.043,aHaze);gl_PointSize=clamp(mix(1.65,24.0,aHaze)*uPixel*(14.0/-mv.z),.75,mix(3.5,42.0,aHaze));gl_Position=projectionMatrix*mv;}`,
+  vertexShader:`attribute float aHaze;uniform vec3 uFocus;uniform float uAspect;uniform float uTime,uOpacity,uPixel;varying vec3 vColor;varying float vAlpha;void main(){vec3 p=position;p+=vec3(sin(uTime*.12+p.y),cos(uTime*.09+p.x),0.0)*.035;vec4 mv=modelViewMatrix*vec4(p,1.0);vColor=color*1.8;vAlpha=uOpacity*mix(.20+.08*sin(uTime*.7+p.x*3.0),.043,aHaze);gl_PointSize=clamp(mix(1.65,24.0,aHaze)*uPixel*(14.0/-mv.z),.75,mix(3.5,42.0,aHaze));gl_Position=projectionMatrix*mv;
+   if(uFocus.z>0.0){
+    float d=length((gl_Position.xy/gl_Position.w-uFocus.xy)*vec2(uAspect,1.0));
+    vAlpha*=smoothstep(.62,1.74,d/uFocus.z);
+   }
+  }`,
   fragmentShader:`varying vec3 vColor;varying float vAlpha;void main(){float d=length(gl_PointCoord-.5)*2.0;if(d>1.0)discard;gl_FragColor=vec4(vColor,vAlpha*exp(-d*d*6.0));}`
  });const points=new T.Points(geometry,material);points.frustumCulled=false;root.add(points);let opacity=0;
  return {
@@ -130,7 +135,7 @@ export function createGalaxyDust(root,renderer){
    opacity=T.MathUtils.damp(opacity,.92*visibility,visibility>0?3.4:5,dt);
    points.visible=opacity>.002;
    uniforms.uOpacity.value=opacity;uniforms.uTime.value=time;
-   uniforms.uPixel.value=renderer.getPixelRatio();
+   uniforms.uPixel.value=renderer.getPixelRatio();uniforms.uAspect.value=renderer.domElement.width/renderer.domElement.height;
   }
  };
 }

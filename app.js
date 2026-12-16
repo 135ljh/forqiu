@@ -42,7 +42,7 @@ async function ensureShape(index){
  return pendingShapes.get(index);
 }
 function ensureMale(){
- if(!malePromise){malePromise=loadParticles('male-umbrella-particles').then(raw=>{
+ if(!malePromise){malePromise=loadParticles('umbrella-v5').then(raw=>{
   const male=createDog(count,raw);for(let i=0;i<male.positions.length;i+=3)male.positions[i]-=.18;
   maleUmbrella.positions.set(male.positions);maleUmbrella.colors.set(male.colors);maleUmbrella.accent.set(male.accent);
   data.attributes.aMaleDetail.needsUpdate=true;
@@ -86,6 +86,7 @@ const initialScale=(initialShape===1||initialShape===2)?.80:1;
 const uniforms={uProgress:{value:1.4},uTime:{value:0},uDepartureTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uViewport:{value:new T.Vector2(innerWidth,innerHeight)},uStyleFrom:{value:new T.Vector3()},uStyleTo:{value:new T.Vector3()},uFlutterTarget:{value:initialShape===2?1:0},uPortraitFrame:{value:new T.Matrix4()},uTargetFrame:{value:new T.Matrix4()},uScaleFrom:{value:initialScale},uScaleTo:{value:initialScale}};
 uniforms.uGalaxyReveal={value:0};
 uniforms.uOrbitLight={value:new T.Vector2(1,1)};
+uniforms.uBufferSize={value:new T.Vector2()};
 const motionGLSL=`
   attribute vec3 aFrom,aTo,aC1,aC2,aColorFrom,aColorTo;
   attribute vec4 aSeed;attribute float aPart;
@@ -117,7 +118,7 @@ const motionGLSL=`
 `;
 const particleMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  vertexShader:motionGLSL+`
-  attribute float aMaleDetail;varying vec3 vColor;varying float vAlpha,vSpark;
+  attribute float aMaleDetail;uniform vec3 uFocus;uniform vec2 uBufferSize;varying float vMan,vSigma;varying vec2 vCenter;varying vec3 vColor;varying float vAlpha,vSpark;
   void main(){
     float t=progress(0.0),p=easeFlight(t);
     vec3 pos=path(p,uTime);
@@ -126,16 +127,49 @@ const particleMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrit
     float nebula=style.x*(1.0-orbiting);
     float flicker=.80+.20*sin(uTime*(1.1+aSeed.x)+aSeed.z*120.0);
     vSpark=max(step(.987,aSeed.w),orbiting*step(.91,aSeed.z));float twinkle=pow(max(0.0,sin(uTime*1.8+aSeed.z*100.0)),22.0)*vSpark;
-    vColor=mix(mix(aColorFrom,aColorTo,p),vec3(.56,.34,.15),orbiting*.75)*(1.78+twinkle*1.25)*mix(1.0,.84,detail);
+    vColor=mix(mix(aColorFrom*(1.0-uStyleFrom.z*.79),aColorTo*(1.0-uStyleTo.z*.79),p),vec3(.56,.34,.15),orbiting*.75)*(1.78+twinkle*1.25)*mix(1.0,.84,detail);
     float orbitOpacity=mix(orbitFade(uDepartureTime,aSeed),orbitFade(uTime,aSeed),p);
     float orbitLight=mix(uOrbitLight.x,uOrbitLight.y,p);
     vAlpha=mix(.88,.62,nebula)*flicker*mix(1.0,orbitOpacity*orbitLight,orbiting);
     vec4 mv=modelViewMatrix*vec4(pos,1.0);
     gl_PointSize=clamp((1.7+aSeed.x*1.8+vSpark*2.7+twinkle*3.0)*uPixel*(11.2/-mv.z)*(1.0+nebula*.14)*mix(uScaleFrom,uScaleTo,p)*mix(1.0,.50,detail),.65,14.0);
     gl_Position=projectionMatrix*mv;
+    vMan=style.z;
+    vCenter=(gl_Position.xy/gl_Position.w*.5+.5)*uBufferSize;
+    if(style.x>0.0 && uFocus.z>0.0){
+     float d=length((gl_Position.xy/gl_Position.w-uFocus.xy)*vec2(uBufferSize.x/uBufferSize.y,1.0));
+     vAlpha*=mix(1.0,.014+.986*smoothstep(.46,1.52,d/uFocus.z),style.x);
+    }
+    vSigma=1.0;
+    if(vMan>0.0){
+     float scale=.003572*projectionMatrix[1][1]*uBufferSize.y/(-2.0*mv.z);
+     vSigma=mix(clamp(scale*(.70+.60*aSeed.x),.30,.93),clamp(scale*1.20,.38,.94),detail);
+     float energy=scale*scale/(6.28318*vSigma*vSigma);
+     float grain=mix(.38+3.6*pow(aSeed.z,4.0),.69+.59*aSeed.z,detail);
+     vec3 gold=mix(aColorFrom,aColorTo,p)*energy*grain;
+     float glint=step(.972,aSeed.w)*(1.0-detail);
+     gold+=glint*vec3(.92,.64,.34)*(.22+twinkle);
+     vSigma+=glint*(.085+.31*twinkle);
+     vColor=mix(vColor,gold,vMan);
+     vAlpha=mix(vAlpha,.96,vMan);
+     gl_PointSize=mix(gl_PointSize,6.0*vSigma+2.0,vMan);
+    }
   }`,
- fragmentShader:`varying vec3 vColor;varying float vAlpha,vSpark;
-  void main(){vec2 uv=gl_PointCoord-.5;float d=length(uv)*2.0;if(d>1.0)discard;float core=exp(-d*d*12.0);float halo=exp(-d*d*4.5)*.30;float cross=(exp(-abs(uv.x)*65.0)*exp(-abs(uv.y)*10.0)+exp(-abs(uv.y)*65.0)*exp(-abs(uv.x)*10.0))*.22*vSpark;gl_FragColor=vec4(vColor*(1.0+core*.55),vAlpha*(core+halo+cross));}`
+ fragmentShader:`varying float vMan,vSigma;varying vec2 vCenter;varying vec3 vColor;varying float vAlpha,vSpark;
+  void main(){
+   float kernel=0.0;
+   if(vMan>0.0){
+    vec2 offset=(gl_FragCoord.xy-vCenter)/vSigma;
+    kernel=exp(-.5*dot(offset,offset));
+   }
+   if(vMan<1.0){
+    vec2 uv=gl_PointCoord-.5;
+    float d2=dot(uv,uv)*4.0;
+    float core=exp(-d2*12.0),halo=exp(-d2*4.5)*.30;
+    float cross=(exp(-abs(uv.x)*65.0-abs(uv.y)*10.0)+exp(-abs(uv.y)*65.0-abs(uv.x)*10.0))*.22*vSpark;
+    kernel=mix((1.0+core*.55)*(core+halo+cross),kernel,vMan);
+   }
+   gl_FragColor=vec4(vColor,vAlpha*kernel);}`
 });
 const particles=new T.Points(data,particleMaterial);particles.frustumCulled=false;scene.add(particles);
 
@@ -157,7 +191,7 @@ const trailMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:f
   vec3 pos=path(p,uTime-aLag*.95);
   float flight=smoothstep(.02,.12,t)*(1.0-smoothstep(.93,1.0,head));
   float circling=orbiting*smoothstep(.62,1.0,head)*.46*uGalaxyReveal*uOrbitLight.y;
-  vColor=mix(aColorFrom,aColorTo,p)*mix(3.1,1.4,aLag);
+  vColor=mix(aColorFrom*(1.0-uStyleFrom.z*.76),aColorTo*(1.0-uStyleTo.z*.76),p)*mix(3.1,1.4,aLag);
   vColor=mix(vColor,vec3(1.35,.92,.48)*mix(1.0,.5,aLag),orbiting*smoothstep(.6,1.0,head));
   vAlpha=pow(1.0-aLag,1.8)*max(flight*.72,circling);
   vAlpha*=mix(1.0,orbitFade(uTime,aSeed)*step(aLag*.95*.060,orbitTravel(uTime,aSeed)),orbiting*smoothstep(.62,1.0,head));vEdge=aEdge;
@@ -178,7 +212,7 @@ const headMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:fa
   float t=progress(0.0),p=easeFlight(t),orbiting=uStyleTo.y*orbitMember();
   vec4 mv=modelViewMatrix*vec4(path(p,uTime),1.0);
   float settled=smoothstep(.62,1.0,t)*orbiting*uGalaxyReveal*uOrbitLight.y;
-  vColor=mix(mix(aColorFrom,aColorTo,p)*2.8,vec3(1.65,1.18,.65),settled);
+  vColor=mix(mix(aColorFrom*(1.0-uStyleFrom.z*.76),aColorTo*(1.0-uStyleTo.z*.76),p)*2.8,vec3(1.65,1.18,.65),settled);
   vAlpha=max(smoothstep(.02,.10,t)*(1.0-smoothstep(.90,1.0,t))*.80,settled*.48)*mix(1.0,orbitFade(uTime,aSeed),settled);
   gl_PointSize=clamp(mix(8.0+aSeed.x*5.0,5.0+aSeed.x*3.0,settled)*uPixel*(11.0/-mv.z),2.0,20.0);
   gl_Position=projectionMatrix*mv;
@@ -206,7 +240,10 @@ function refreshTrails(){
 }
 
 const nebulaPositions=new Float32Array(count*3),nebulaColors=new Float32Array(count*3);
-const galaxyDust=createGalaxyDust(scene,renderer);
+// The same projected falloff applies to both the distant dust and the flying grains.
+const headFocus={value:new T.Vector3()};
+uniforms.uFocus=headFocus;
+const galaxyDust=createGalaxyDust(scene,renderer,headFocus);
 const sceneGalaxies=[GALAXY.RIBBON,GALAXY.SPIRAL,GALAXY.RIBBON,GALAXY.SPIRAL,GALAXY.HEART];
 const galaxyStyle=()=>phase===4?GALAXY.SPIRAL:sceneGalaxies[shapeIndex];
 function nebulaExtent(style=galaxyStyle()){
@@ -365,12 +402,13 @@ function sculptureLayout(){
  if(shapeIndex===4)return {x:1.75,y:-1.19,scale:.94};
  return {x:1.75,y:-.20,scale:.96};
 }
+let frameRect=framingElement.getBoundingClientRect();
 function sceneFraming(){
- const {width,height}=framingElement.getBoundingClientRect(),aspect=width/Math.max(1,height),small=innerWidth<=600,couple=phase===3;
+ const {width,height}=frameRect,aspect=width/Math.max(1,height),small=innerWidth<=600,couple=phase===3;
  const deerNeedsRoom=(small||aspect<1.25)&&shapeIndex===3;
- const span=deerNeedsRoom?9.4:7.9;
- return {x:couple?-.85:deerNeedsRoom?.65:0,y:couple?(small?.65:.25):0,
-  distance:Math.max(small?(couple?12.4:10.0):(couple?15.3:13.4),span/(2*Math.tan(T.MathUtils.degToRad(18))*aspect))};
+ const span=couple?4.64:deerNeedsRoom?9.4:7.9;
+ return {x:couple?-.985:deerNeedsRoom?.65:0,y:couple?(small?.68:.48):0,
+  distance:Math.max(small?(couple?11.24:10.0):(couple?14.2:13.4),span/(2*Math.tan(T.MathUtils.degToRad(18))*aspect))};
 }
 
 const framing=sceneFraming();
@@ -381,11 +419,14 @@ portrait.group.position.set(-1.95,-.33,.15);portrait.group.scale.setScalar(.95);
 let framingRatio=1;
 function resize(){
  const viewport=sceneElement.getBoundingClientRect(),frame=framingElement.getBoundingClientRect();
+ frameRect=frame;
  const w=Math.max(1,viewport.width),h=Math.max(1,viewport.height),frameHeight=Math.max(1,frame.height);
  // Extend the projection around the reserved composition into the entire canvas.
  camera.setViewOffset(w,frameHeight,0,viewport.top-frame.top,w,h);
  framingRatio=Math.min(1,frameHeight/h);
- renderer.setSize(w,h);composer.setSize(w,h);uniforms.uPixel.value=renderer.getPixelRatio()*framingRatio;uniforms.uViewport.value.set(w,h);
+ renderer.setSize(w,h);
+ const size=renderer.getDrawingBufferSize(uniforms.uBufferSize.value);
+ composer.setSize(size.x/renderer.getPixelRatio(),size.y/renderer.getPixelRatio());uniforms.uPixel.value=renderer.getPixelRatio()*framingRatio;uniforms.uViewport.value.set(w,h);
  if(mobile){const bloomScale=renderer.getPixelRatio()*.68;bloom.setSize(Math.round(w*bloomScale),Math.round(h*bloomScale));}
  if((phase===1||phase===4)&&!transitioning){
   makeNebula();if(phase===4)portrait.refreshFinale(nebulaExtent());
@@ -395,7 +436,7 @@ function resize(){
 resize();window.addEventListener('resize',resize);
 let previous=performance.now()/1000;
 function sceneObstacles(){
- if(phase===1||phase===4)return [];
+ if(phase===4)return [];
  const rect=renderer.domElement.getBoundingClientRect(),boxes=[];
  function project(box,matrix){
   let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;const point=new T.Vector3();
@@ -406,7 +447,10 @@ function sceneObstacles(){
   boxes.push({left:left-8,right:right+8,top:top-10,bottom:bottom+8});
  }
  const woman=portrait.group.children[0].geometry;if(!woman.boundingBox)woman.computeBoundingBox();project(woman.boundingBox,portrait.group.matrixWorld);
- const sculpt=new T.Box3().setFromBufferAttribute(new T.BufferAttribute(phase===3?maleUmbrella.positions:shapes[shapeIndex].positions,3));project(sculpt,root.matrixWorld);
+ if(phase===1)return boxes;
+ const object=phase===3?maleUmbrella:shapes[shapeIndex];
+ if(!object.bounds)object.bounds=new T.Box3().setFromBufferAttribute(new T.BufferAttribute(object.positions,3));
+ project(object.bounds,root.matrixWorld);
  return boxes;
 }
 let obstacleRefresh=-100;
@@ -432,6 +476,10 @@ function animate(){
  sky.rotation.z=Math.sin(now*.035)*.014;controls.update();portrait.update(now,dt,camera,framingRatio);
  uniforms.uPortraitFrame.value.copy(portrait.group.matrixWorld);
  const galaxyVisible=phase===1||phase===4;
+ if(phase<3){
+  headFocus.value.set(.08,1.95,.13).applyMatrix4(portrait.group.matrixWorld).project(camera);
+  headFocus.value.z=.82*camera.projectionMatrix.elements[5]/distance;
+ }else headFocus.value.z=0;
  const reveal=T.MathUtils.smoothstep(now-transitionStart-transitionDuration,0,.60);
  uniforms.uGalaxyReveal.value=galaxyVisible?reveal:0;
  galaxyDust.update(now,dt,uniforms.uGalaxyReveal.value);

@@ -1,125 +1,171 @@
-"""Build the portrait packs from the locally masked source photograph."""
+"""Rebuild both point clouds from the original local cutouts, never shipped as textures."""
 from pathlib import Path
 import gzip
 import struct
-
 import cv2
 import numpy as np
 from PIL import Image
-from scipy.stats import qmc
+from scipy.spatial import cKDTree
+
+ASSETS = Path('outputs/assets') if Path('outputs/assets').exists() else Path('assets')
+clip = lambda v: np.clip(v, 0, 1)
 
 
-ASSETS = Path(__file__).resolve().parents[1] / 'assets'
-SOURCE = ASSETS / 'person-new-fullbody-cutout.png'
-# The visible skin is bounded by the strands falling over the forehead and jaw.
-# Pixel coordinates refer to the 679 px wide reference cutout.
-FACE = np.array([(444, 119), (452, 144), (450, 164), (443, 184),
-                 (439, 200), (436, 209), (438, 217), (427, 230),
-                 (422, 251), (407, 270), (389, 287), (370, 290),
-                 (350, 280), (337, 267), (353, 246), (371, 218),
-                 (389, 191), (410, 166), (429, 143)], dtype=np.int32)
-COAT_SEAM = np.array([(201, 466), (211, 418), (228, 379), (249, 349),
-                      (273, 325), (298, 307), (317, 301), (331, 305),
-                      (345, 317), (355, 337), (363, 361), (369, 388)], dtype=np.int32)
+def design(man):
+    name = 'male-umbrella' if man else 'person-new-fullbody'
+    rgba = np.array(Image.open(ASSETS / (name + '-cutout.png')).convert('RGBA'))
+    mask = rgba[:, :, 3] > 105
+    gray = cv2.cvtColor(rgba, cv2.COLOR_RGBA2GRAY).astype('f') / 255
+    # Normalise at the matte to prevent light leaking from the removed background.
+    def blur(a, sigma):
+        return cv2.GaussianBlur(a.astype('f'), (0, 0), sigma)
+
+    def region(path, feather=4):
+        a = np.zeros_like(gray)
+        cv2.fillPoly(a, [np.array(path, np.int32)], 1)
+        return blur(a, feather)
+
+    def line(path, width=5):
+        a = np.zeros_like(gray)
+        cv2.polylines(a, [np.array(path, np.int32)], False, 1, width)
+        return blur(a, width * .44)
+
+    y, x = np.ogrid[:mask.shape[0], :mask.shape[1]]
+    dist = cv2.distanceTransform(mask.astype('uint8'), cv2.DIST_L2, 5)
+    rim = np.exp(-dist / 4)
+    g = blur(gray * mask, 2) / np.maximum(.01, blur(mask, 2))
+    local = g - blur(g, 9)
+    if not man:
+        face = region([(444,119),(452,144),(448,169),(433,187),(439,218),(424,236),
+                       (420,254),(398,282),(379,292),(350,279),(338,265),(392,195),(423,157)], 3)
+        profile = line([(449,149),(446,164),(433,186),(433,199),(438,217),(426,224),
+                        (423,239),(418,252),(403,273),(388,287),(375,288),(360,282)], 5)
+        eyelid = line([(398,178),(409,184),(422,185)], 6)
+        lips = line([(396,249),(406,248),(415,252),(421,250)], 5)
+        strand = line([(437,117),(429,152),(408,182),(386,212),(364,242),(335,269),(300,296)], 7)
+        skin = .021 + .48 * clip((g-.085)/.53)**1.45 + .58*local
+        skin += .17 * profile
+        skin *= (1-.91*eyelid)*(1-.85*lips)
+        hand = region([(353,325),(389,332),(414,349),(440,372),(458,413),(471,460),
+                       (465,468),(440,462),(425,421),(409,393),(383,376),(363,356)], 3)
+        fingers = (line([(359,331),(381,335),(405,348),(421,361)], 6)
+                   + line([(367,351),(389,356),(405,362),(422,375)], 6)
+                   + line([(383,374),(402,380),(417,388)], 5))
+        gaps = line([(361,345),(386,348),(410,357)], 6) + line([(375,369),(393,372),(411,379)], 5)
+        wrist = line([(426,369),(439,388),(453,425),(461,458)], 8)
+        hand_light = (.022+.29*g**1.4+.38*fingers+.12*wrist+.34*local)*(1-.92*clip(gaps))
+        hand_light *= 1 - .86*line([(420,325),(416,365),(416,400)], 7)
+        seam = [(197,514),(208,445),(220,391),(234,360),(258,331),(294,305),
+                (317,300),(336,305),(351,323),(364,354),(373,391),(375,461),(382,563)]
+        coat = line(seam, 6)
+        hair = region([(147,555),(196,532),(225,370),(275,319),(326,300),(363,326),
+                       (420,352),(499,117),(447,8),(194,0)], 10)
+        folds = (line([(250,381),(241,429),(213,492)], 5)
+                 + line([(363,360),(408,427),(455,506)], 6)
+                 + line([(362,443),(361,583),(375,696),(407,857)], 6)
+                 + line([(306,644),(338,621),(352,631)], 6)
+                 + line([(348,900),(389,887),(416,877)], 6)
+                 + line([(438,464),(470,470),(485,463)], 6))
+        bag = (line([(62,591),(110,587),(170,561),(183,526),(202,529),(199,552),(174,552)], 6)
+               + line([(360,598),(398,624),(465,664),(444,730)], 5)
+               + line([(10,888),(32,902),(203,949),(345,968)], 5))
+        locks = (line([(379,37),(328,67),(257,157),(197,307),(174,405)], 5)
+                 + line([(416,67),(393,102),(362,165),(315,228),(250,293)], 4)
+                 + line([(476,107),(469,164),(440,228),(416,281)], 4))
+        shade = .021 + .155*g + .24*local + .12*rim
+        shade *= (1-.56*hair)*(1-.8*line(np.array(seam)-[10,8], 13))
+        shade += .23*coat + .11*folds + .15*bag + .036*locks + .056*strand
+        shade = shade*(1-hand) + hand_light*hand
+        shade = shade*(1-face) + skin*face
+        detail = clip(face+hand+.38*(coat+folds+bag))
+        weight = .85+1.6*rim+3.6*face+2.6*hand+1.4*coat+.9*(folds+bag)+.5*locks+profile
+    else:
+        canopy = (y < 370) & ((y < 340) | (x < 636) | (x > 820))
+        face = region([(658,477),(677,481),(703,465),(768,454),(801,445),(818,472),
+                       (818,520),(826,546),(806,587),(751,601),(736,568),(712,573),(679,530)])
+        hair = region([(606,470),(629,362),(721,344),(821,369),(849,454),(817,509),
+                       (801,447),(721,460),(679,482)], 6)
+        hand = region([(522,639),(561,611),(595,597),(593,684),(561,687),(581,715),(554,757),(527,708)])
+        lapels = (line([(731,564),(683,648),(655,680),(687,666),(650,685),(691,875)], 7)
+                  + line([(855,543),(870,634),(842,651),(869,668),(712,914),(698,1114),(704,1562)], 7))
+        folds = (line([(947,654),(909,883),(880,1105),(864,1140),(941,1162)], 6)
+                 + line([(619,720),(624,921),(596,1044)], 7)
+                 + line([(834,1006),(889,1001),(879,1044),(833,1053),(834,1006)], 5)
+                 + line([(561,1558),(678,1594),(858,1593),(958,1572)], 6))
+        ribs = sum(line(p,5) for p in [
+            [(581,79),(492,97),(375,156),(269,231),(166,341)],
+            [(581,79),(508,116),(451,205),(398,369)],
+            [(581,79),(659,110),(718,194),(782,364)],
+            [(581,79),(727,109),(850,174),(995,353)],
+            [(56,297),(129,265),(256,232),(400,213),(581,209),(771,215),(935,239),(1106,299)]])
+        shaft = line([(581,214),(572,610)], 6)
+        shade = .018+.20*g+.13*local+.13*rim+.23*lapels+.12*folds
+        shade = np.where(canopy, .012+.053*g+.16*rim+.17*ribs, shade)
+        shade += .22*shaft
+        shade = shade*(1-.70*hair)+.04*hair*rim
+        # Keep only the bowed silhouette and the broad light falling on his cheek.
+        skin = .016+.125*clip((blur(g,12)-.18)/.61)+.19*rim
+        shade = shade*(1-face)+skin*face
+        shade = shade*(1-hand)+hand*(.025+.23*g+.53*local)
+        detail = clip(.09*face+.54*hand+.33*(lapels+shaft+folds+ribs))
+        weight = np.where(canopy,.49,.94)+2.7*rim+.08*face+1.6*hand+2.1*shaft+1.6*lapels+folds+1.3*ribs
+    return mask, dist, weight, np.clip(shade,.002,.56), detail
 
 
-def softstep(value, low, high):
-    x = np.clip((value - low) / (high - low), 0, 1)
-    return x * x * (3 - 2 * x)
-
-
-def resample(body, mobile):
-    photo = np.array(Image.open(SOURCE).convert('RGBA'))
-    height, width = photo.shape[:2]
-    top_height = round(height * .34)
-    rgba = photo[:top_height]
-    alpha = rgba[:, :, 3]
-    subject = alpha > 104
-    gray = cv2.cvtColor(rgba, cv2.COLOR_RGBA2GRAY).astype(np.float32) / 255
-    # Filter photographic pixel noise before converting eye, nose and lip contrast to light.
-    smooth_gray = cv2.bilateralFilter(gray, 11, .055, 4.0)
-    large = cv2.GaussianBlur(smooth_gray, (0, 0), 10)
-    skin = np.zeros(subject.shape, np.uint8)
-    cv2.fillPoly(skin, [np.rint(FACE * width / 679).astype(np.int32)], 255)
-    skin = cv2.GaussianBlur(skin.astype(np.float32) / 255, (0, 0), 4.2)
-    profile = np.zeros(subject.shape, np.uint8)
-    path = np.rint(FACE[1:11] * width / 679).astype(np.int32)
-    cv2.polylines(profile, [path], False, 255, 3)
-    profile = cv2.GaussianBlur(profile.astype(np.float32) / 255, (0, 0), 2)
-    seam = np.zeros(subject.shape, np.uint8)
-    seam_path = np.rint(COAT_SEAM * width / 679).astype(np.int32)
-    cv2.polylines(seam, [seam_path], False, 255, 6)
-    seam = cv2.GaussianBlur(seam.astype(np.float32) / 255, (0, 0), 2.8)
-    hair_shadow = np.zeros(subject.shape, np.uint8)
-    shadow_path = np.rint((COAT_SEAM[:8] - [8, 8]) * width / 679).astype(np.int32)
-    cv2.polylines(hair_shadow, [shadow_path], False, 255, 13)
-    hair_shadow = cv2.GaussianBlur(hair_shadow.astype(np.float32) / 255, (0, 0), 6.5)
-    y_grid = np.arange(top_height, dtype=np.float32)[:, None]
-    head_mix = 1 - softstep(y_grid, height * .155, height * .34)
-    distance = cv2.distanceTransform(subject.astype(np.uint8), cv2.DIST_L2, 5)
-    outline = np.exp(-distance / 4.5)
-    density = head_mix * (.50 + (.07 if mobile else .22) * skin + .25 * outline + .26 * profile + .36 * seam)
-    rng = np.random.default_rng(208 if mobile else 94)
-    body_y = (.5 - body[:, 1] / 5.45) * height
-    body = body[rng.random(len(body)) < softstep(body_y, height * .155, height * .34)].copy()
-    body[:, 6] = 0
-    # Scrambled samples cover the surface without a rectangular lattice.
-    samples = qmc.Sobol(d=3, scramble=True, seed=17 if mobile else 61).random_base2(16)
-    px, py = samples[:, 0] * width, samples[:, 1] * top_height
-    ix, iy = px.astype(int), py.astype(int)
-    valid = subject[iy, ix] & (samples[:, 2] < density[iy, ix])
-    available = np.flatnonzero(valid)
-    picked = rng.choice(available, min(len(available), 5400 if mobile else 10200), replace=False)
-    px, py, ix, iy = px[picked], py[picked], ix[picked], iy[picked]
-    skin_weight = skin[iy, ix]
-    tone = smooth_gray[iy, ix]
-    edge = outline[iy, ix]
-    micro = np.clip(tone - large[iy, ix], -.10, .10)
-    hair_light = .095 + .41 * np.sqrt(tone) + .41 * edge
-    hair_light *= 1 - .27 * hair_shadow[iy, ix]
-    hair_light += (.46 if mobile else .38) * seam[iy, ix]
-    # Lift the photographed cheek and nose midtones, leaving the eye and lip shadows defined.
-    exposed_tone = np.clip((tone - .065) / .57, 0, 1)
-    skin_light = .105 + (1.13 if mobile else 1.20) * exposed_tone + 1.32 * micro
-    skin_light += (.43 if mobile else .36) * profile[iy, ix]
-    light = ((1 - skin_weight) * hair_light + skin_weight * np.maximum(.045, skin_light)) * rng.uniform(.88, 1.12, len(px))
-    row_max = np.maximum(1, distance.max(axis=1))
-    relief = .045 + .15 * np.sqrt(distance[iy, ix] / row_max[iy])
-    # A shallow continuous face relief keeps the source alignment as the view tilts.
-    z = relief + skin_weight * (.036 + .052 * tone) + rng.normal(0, .004, len(px))
-    gold = np.array([1.32, .86, .44])
-    ivory = np.array([1.31, .96, .63])
-    color = (gold + (ivory - gold) * skin_weight[:, None]) * light[:, None]
-    points = np.column_stack([(px - width / 2) * (5.45 / height),
-                              (.5 - py / height) * 5.45, z, color,
-                              skin_weight, rng.random(len(px))]).astype(np.float32)
-    return np.concatenate([body, points])
+def sample(maps, man, mobile):
+    mask, dist, weight, shade, detail = maps
+    count = (23000 if mobile else 34000) if man else (21800 if mobile else 43200)
+    rng = np.random.default_rng(9721+man+2*mobile)
+    y, x = np.nonzero(mask)
+    coords = np.column_stack([x,y])
+    w = weight[y,x].astype(float)
+    points = coords[rng.choice(len(w),count,replace=False,p=w/w.sum())].astype(float)
+    # Relax clusters, keeping a little irregularity in each gold grain.
+    for _ in range(3):
+        ids = cKDTree(points).query(coords, workers=4)[1]
+        mass = np.maximum(.01,np.bincount(ids,w,minlength=count))
+        centroid = np.column_stack([np.bincount(ids,w*a,minlength=count)/mass for a in (x,y)])
+        points += .84*(centroid-points)
+    u,v = points.T
+    # Each grain carries the light of its own cell, so densely sampled skin
+    # doesn't turn into a white patch when neighbouring grains overlap.
+    light = np.bincount(ids,shade[y,x],minlength=count)
+    fine = np.bincount(ids,detail[y,x],minlength=count)/np.maximum(1,np.bincount(ids,minlength=count))
+    ix,iy = np.rint(points).astype(int).T
+    z = .025 + .18*np.sqrt(dist[iy,ix]/np.maximum(1,dist.max(axis=1)[iy]))
+    z += rng.normal(0,.006,count)+.025*fine
+    if man:
+        unit = 5.8895/1649
+        z = np.where(v<355,.04+.14*np.sin((u-50)*np.pi/1065),z)
+        px,py = (u-756)*unit-.10, -2.89416+(2009-v)*unit
+    else:
+        px,py = (u-339.5)*5.45/1841, (.5-v/1841)*5.45
+    return np.column_stack([px,py,z,light,fine])
 
 
 def pack(points, target):
-    # Spatial order makes nearby XYZ deltas and neighboring tones highly compressible.
-    xy = points[:, :2]
-    grid = np.rint((xy - xy.min(axis=0)) / (xy.max(axis=0) - xy.min(axis=0)) * 1023).astype(np.uint32)
-    index = np.zeros(len(grid), dtype=np.uint32)
-    for bit in range(10):
-        index |= ((grid[:, 0] >> bit) & 1) << (2 * bit)
-        index |= ((grid[:, 1] >> bit) & 1) << (2 * bit + 1)
-    fields = points[np.argsort(index, kind='stable'), :7]
-    low, high = fields.min(axis=0), fields.max(axis=0)
-    step = (high - low) / np.array([65535, 65535, 65535, 255, 255, 255, 255])
-    quantized = np.rint((fields - low) / np.where(step > 0, step, 1))
-    header = struct.pack('<4sII', b'QIU2', len(fields), points.shape[1])
-    header += low.astype('<f4').tobytes() + step.astype('<f4').tobytes()
-    xyz = quantized[:, :3].astype('<u2').T.copy()
-    deltas = np.diff(xyz, prepend=np.zeros((3, 1), dtype='<u2'), axis=1)
-    payload = header + (deltas & 255).astype('u1').tobytes() + (deltas >> 8).astype('u1').tobytes()
-    payload += quantized[:, 3:].astype('u1').T.copy().tobytes()
-    target.write_bytes(gzip.compress(payload, compresslevel=9, mtime=0))
-    print(f'{target.name}: {len(fields):,} points, {target.stat().st_size:,} bytes')
+    # Morton-order delta coding, 1/1024 world units, shared gold ramp at decode.
+    xy = np.rint(points[:,:2]*1024).astype('i')
+    grid = (xy-xy.min(axis=0)).astype('uint32')
+    index = np.zeros(len(grid),np.uint32)
+    for bit in range(13):
+        for axis in range(2):
+            index |= ((grid[:,axis]>>bit)&1) << (2*bit+axis)
+    order = np.argsort(index)
+    delta = np.diff(xy[order],axis=0,prepend=[[0,0]]).T.astype('<i2')
+    z, light, fine = points[order,2:].T
+    tone = np.rint(clip(np.sqrt(light/32))*255).astype('u1')
+    depth = np.rint(clip(z/.26)*255).astype('u1')
+    detail = np.rint(clip(fine)*15).astype('u1')
+    blob = struct.pack('<4sI',b'QIU3',len(points))
+    blob += (delta&255).astype('u1').tobytes()+(delta>>8).astype('u1').tobytes()
+    blob += depth.tobytes()+tone.tobytes()+detail.tobytes()
+    target.write_bytes(gzip.compress(blob,compresslevel=9,mtime=0))
+    print(target.name,len(points),target.stat().st_size, np.percentile(light,[25,50,95,99]))
 
 
 if __name__ == '__main__':
-    original = np.fromfile(ASSETS / 'portrait-particles.bin', dtype='<f4').reshape(-1, 8)
-    for mobile in (True, False):
-        points = resample(original[::2] if mobile else original, mobile)
-        pack(points, ASSETS / f"portrait-profile-v4{'.mobile' if mobile else ''}.qp")
+    for man, name in enumerate(['portrait-profile-v5','umbrella-v5']):
+        maps = design(man)
+        for mobile in (True,False):
+            pack(sample(maps, man, mobile), ASSETS/(name+('.mobile' if mobile else '')+'.qp'))

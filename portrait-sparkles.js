@@ -7,6 +7,10 @@ export function createPortraitSparkles(group,renderer,report=true){
  const uniforms={uTime:{value:0},uOpacity:{value:1},uPixel:{value:renderer.getPixelRatio()},uViewport:{value:new T.Vector2(innerWidth,innerHeight)}};
  const motion=`
   float cometTravel(float time,vec4 seed){return fract(time*(.105+seed.w*.012)+seed.x);}
+  float clearance(vec3 p){
+   vec2 d=(p.xy-vec2(.08,2.04))/vec2(.68,.87);
+   return mix(.06,1.0,smoothstep(.68,1.35,length(d)));
+  }
   float cometFade(float time,vec4 seed){float s=cometTravel(time,seed);return smoothstep(0.0,.12,s)*(1.0-smoothstep(.87,1.0,s));}
   vec3 comet(float time,vec4 seed,float lag){
    float s=cometTravel(time-lag*1.10,seed);
@@ -34,7 +38,7 @@ export function createPortraitSparkles(group,renderer,report=true){
     float taper=pow(1.0-aLag,1.7),width=.18+1.55*taper;
     clip.xy+=normal*aEdge*width/uViewport*clip.w;
     float shimmer=.74+.26*sin(uTime*.75+aSeed.x);
-    vAlpha=taper*.47*shimmer*cometFade(uTime,aSeed)*step(aLag*1.10*(.105+aSeed.w*.012),cometTravel(uTime,aSeed));vEdge=aEdge;
+    vAlpha=clearance(p)*taper*.47*shimmer*cometFade(uTime,aSeed)*step(aLag*1.10*(.105+aSeed.w*.012),cometTravel(uTime,aSeed));vEdge=aEdge;
     vColor=mix(vec3(1.90,1.48,.85),vec3(.65,.29,.10),aLag);
     gl_Position=clip;
    }`,
@@ -44,7 +48,7 @@ export function createPortraitSparkles(group,renderer,report=true){
  const headGeometry=new T.BufferGeometry();headGeometry.setAttribute('position',new T.BufferAttribute(new Float32Array(count*3),3));headGeometry.setAttribute('aSeed',new T.BufferAttribute(new Float32Array(seeds.flat()),4));
  const headMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
   vertexShader:`attribute vec4 aSeed;uniform float uTime,uPixel;varying float vAlpha;${motion}
-   void main(){vec4 mv=modelViewMatrix*vec4(comet(uTime,aSeed,0.0),1.0);gl_PointSize=clamp((6.8+aSeed.w*2.0)*uPixel*(12.0/-mv.z),2.0,15.0);vAlpha=.52*(.74+.26*sin(uTime*.75+aSeed.x))*cometFade(uTime,aSeed);gl_Position=projectionMatrix*mv;}`,
+   void main(){vec3 p=comet(uTime,aSeed,0.0);vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp((6.8+aSeed.w*2.0)*uPixel*(12.0/-mv.z),2.0,15.0);vAlpha=clearance(p)*.52*(.74+.26*sin(uTime*.75+aSeed.x))*cometFade(uTime,aSeed);gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`uniform float uOpacity;varying float vAlpha;void main(){float d=length(gl_PointCoord-.5)*2.0;if(d>1.0)discard;gl_FragColor=vec4(2.1,1.65,.98,uOpacity*vAlpha*(exp(-d*d*25.0)+exp(-d*d*4.0)*.15));}`
  });
  const heads=new T.Points(headGeometry,headMaterial);heads.frustumCulled=false;group.add(heads);
@@ -54,7 +58,7 @@ export function createPortraitSparkles(group,renderer,report=true){
  const dustGeometry=new T.BufferGeometry();dustGeometry.setAttribute('position',new T.BufferAttribute(new Float32Array(dustCount*3),3));dustGeometry.setAttribute('aSeed',new T.BufferAttribute(dustSeed,4));dustGeometry.setAttribute('aLag',new T.BufferAttribute(dustLag,1));
  const dustMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
   vertexShader:`attribute vec4 aSeed;attribute float aLag;uniform float uTime,uPixel;varying float vAlpha;${motion}
-   void main(){vec3 p=comet(uTime,aSeed,aLag);p+=vec3(sin(aLag*193.0+aSeed.x),cos(aLag*257.0),sin(aLag*179.0))*(.025+aLag*.07);vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp(1.8*uPixel*(12.0/-mv.z),.7,3.5);vAlpha=pow(1.0-aLag,1.8)*.38*cometFade(uTime,aSeed)*step(aLag*1.10*(.105+aSeed.w*.012),cometTravel(uTime,aSeed));gl_Position=projectionMatrix*mv;}`,
+   void main(){vec3 p=comet(uTime,aSeed,aLag);p+=vec3(sin(aLag*193.0+aSeed.x),cos(aLag*257.0),sin(aLag*179.0))*(.025+aLag*.07);vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp(1.8*uPixel*(12.0/-mv.z),.7,3.5);vAlpha=clearance(p)*pow(1.0-aLag,1.8)*.38*cometFade(uTime,aSeed)*step(aLag*1.10*(.105+aSeed.w*.012),cometTravel(uTime,aSeed));gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`uniform float uOpacity;varying float vAlpha;void main(){float d=length(gl_PointCoord-.5)*2.0;if(d>1.0)discard;gl_FragColor=vec4(1.1,.68,.29,uOpacity*vAlpha*exp(-d*d*9.0));}`
  });
  const dust=new T.Points(dustGeometry,dustMaterial);dust.frustumCulled=false;group.add(dust);

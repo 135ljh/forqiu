@@ -15,9 +15,9 @@ export async function createPortrait(scene,renderer){
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(pos,3));geometry.setAttribute('aColor',new T.BufferAttribute(col,3));geometry.setAttribute('aSeed',new T.BufferAttribute(seed,2));geometry.setAttribute('aDetail',new T.BufferAttribute(detail,1));
  const galaxyPos=new Float32Array(count*3),galaxyCol=new Float32Array(count*3);
  geometry.setAttribute('aGalaxy',new T.BufferAttribute(galaxyPos,3));geometry.setAttribute('aGalaxyColor',new T.BufferAttribute(galaxyCol,3));
- const uniforms={uStageLight:{value:1},uCompact:{value:0},uFinale:{value:0},uGalaxyToPortrait:{value:new T.Matrix4()},uTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uEnergy:{value:0},uBufferSize:{value:new T.Vector2()}};
+ const uniforms={uFinale:{value:0},uGalaxyToPortrait:{value:new T.Matrix4()},uTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uEnergy:{value:0},uBufferSize:{value:new T.Vector2()}};
  const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor,aGalaxy,aGalaxyColor;attribute vec2 aSeed;attribute float aDetail;uniform float uTime,uPixel,uEnergy,uFinale,uStageLight,uCompact;uniform mat4 uGalaxyToPortrait;uniform vec2 uBufferSize;varying vec3 vColor;varying float vAlpha,vSpark,vDetail,vDiameter;varying vec2 vPointCenter;
+  vertexShader:`attribute vec3 aColor,aGalaxy,aGalaxyColor;attribute vec2 aSeed;attribute float aDetail;uniform float uTime,uPixel,uEnergy,uFinale;uniform mat4 uGalaxyToPortrait;uniform vec2 uBufferSize;varying vec3 vColor;varying float vAlpha,vSpark,vDetail,vDiameter;varying vec2 vPointCenter;
    void main(){
     float t=clamp((uFinale-aSeed.y*.10)/.90,0.0,1.0),blend=t*t*(3.0-2.0*t);
     vec3 destination=(uGalaxyToPortrait*vec4(aGalaxy,1.0)).xyz;
@@ -28,14 +28,21 @@ export async function createPortrait(scene,renderer){
     p.z+=sin(uTime*.7+aSeed.y*13.0)*.004;
     float ripple=sin(uTime*1.6-position.y*2.0),twinkle=pow(max(0.0,sin(uTime*1.4+aSeed.y*107.0)),22.0);
     vDetail=aDetail*(1.0-blend);
-    float mobileFace=vDetail*uCompact;
-    vec3 portraitColor=aColor*mix(vec3(1.0),vec3(1.07,.96,.84),mobileFace);
-    vSpark=step(.973,aSeed.y)*(1.0-.91*vDetail);
-    vColor=mix(portraitColor,aGalaxyColor*1.35,blend)*(1.30+vSpark*twinkle*2.2+uEnergy*.16);
-    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend)*mix(1.0,.93,vDetail);
     vec4 mv=modelViewMatrix*vec4(p,1.0);
-    float point=(1.15+aSeed.y*1.15+aSeed.x*.45+vSpark*twinkle*2.0)*mix(1.0,.75,vDetail)*mix(1.0,.80,mobileFace);
-    vDiameter=clamp(point*uPixel*(12.0/-mv.z),mix(1.50,1.38,mobileFace),7.5);
+    // Project a source unit onto the actual framebuffer, including mobile view offset.
+    float scale=.002812*projectionMatrix[1][1]*uBufferSize.y/(-2.0*mv.z);
+    float sigma=clamp(scale*( .68+.63*aSeed.y),.295,.80);
+    sigma=mix(sigma,clamp(scale*1.13,.37,.76),vDetail);
+    float energy=scale*scale/(6.28318*sigma*sigma);
+    float legacySize=clamp((1.15+aSeed.y*1.15+aSeed.x*.45)*uPixel*(12.0/-mv.z),1.50,7.5);
+    // Wider luminance range in the cloth, quieter sparkles on facial features.
+    float grain=mix(.38+3.35*pow(aSeed.x,4.0),.44+1.37*aSeed.x*aSeed.x,vDetail);
+    vec3 portraitColor=aColor*energy*grain;
+    vSpark=step(.981,aSeed.y)*(1.0-.91*vDetail);
+    portraitColor+=vec3(.85,.59,.29)*vSpark*(.16+.42*twinkle);
+    vColor=mix(portraitColor,aGalaxyColor*1.75,blend)*(1.0+vSpark*twinkle*2.2+uEnergy*.16);
+    vAlpha=mix(.91,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12);
+    vDiameter=mix(sigma*9.38,legacySize,blend)+vSpark*(.65+twinkle*2.3);
     gl_Position=projectionMatrix*mv;
     vPointCenter=(gl_Position.xy/gl_Position.w*.5+.5)*uBufferSize;
     gl_PointSize=vDiameter+2.0;
@@ -46,7 +53,7 @@ export async function createPortrait(scene,renderer){
     vec2 uv=(gl_FragCoord.xy-vPointCenter)/vDiameter;
     float d=length(uv)*2.0;if(d>1.0)discard;
     float core=exp(-d*d*11.0);
-    float halo=exp(-d*d*5.0)*mix(.18,.055,vDetail);
+    float halo=exp(-d*d*5.0)*mix(.083,.035,vDetail);
     float cross=(exp(-abs(uv.x)*65.0)*exp(-abs(uv.y)*12.0)+exp(-abs(uv.y)*65.0)*exp(-abs(uv.x)*12.0))*.16*vSpark;
     gl_FragColor=vec4(vColor*(1.0+core*.3),vAlpha*(core+halo+cross));
    }`
@@ -72,8 +79,6 @@ export async function createPortrait(scene,renderer){
   },
   update(time,dt,camera,framingRatio){const age=time-burstTime,target=age<7.8?Math.sin(Math.min(1,age/.45)*Math.PI/2)*Math.min(1,(7.8-age)/2):0;energy=T.MathUtils.damp(energy,target*.35,4,dt);uniforms.uEnergy.value=energy;uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*framingRatio;const progress=T.MathUtils.clamp((time-finaleStart)/3.0,0,1);
    uniforms.uFinale.value=finaleFrom+(finaleTarget-finaleFrom)*progress;
-   uniforms.uCompact.value=Number(framingRatio<1);
-   uniforms.uStageLight.value=T.MathUtils.clamp(framingRatio*1.4,.58,1);
    uniforms.uBufferSize.value.set(renderer.domElement.width,renderer.domElement.height);
    sparkles.setOpacity(1-uniforms.uFinale.value);sparkles.update(time,framingRatio);group.quaternion.copy(camera.quaternion);
    group.updateMatrixWorld(true);uniforms.uGalaxyToPortrait.value.copy(group.matrixWorld).invert();if(age>=7.8)document.body.dataset.portraitAura=galaxyMode?'galaxy':'idle';},

@@ -136,13 +136,13 @@ export function createShootingStars(){
  resize();window.addEventListener('resize',resize);
  function spawn(time){
   const small=width<=600,expanded=document.body.dataset.phase==='1';
-  const obstacles=small?[]:exclusions.concat(sceneExclusions);
+  const obstacles=small?sceneExclusions:exclusions.concat(sceneExclusions);
   for(let attempt=0;attempt<55;attempt++){
    const rightMargin=Math.random()<(expanded?.18:.35);let x,y,dx;
    if(small){
     const side=Math.random()<.32;
     x=width*(side?1.03+Math.random()*.18:.50+Math.random()*.55);
-    y=height*(side?.20+Math.random()*.48:-.08+Math.random()*.43);
+    y=height*(side?.14+Math.random()*.40:-.08+Math.random()*.43);
     dx=-width*(.48+Math.random()*.42);
    }else{
     x=width*(rightMargin?1.04+Math.random()*.08:.70+Math.random()*.20);
