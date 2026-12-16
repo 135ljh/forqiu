@@ -84,10 +84,14 @@ data.setAttribute('position',new T.BufferAttribute(from,3));data.setAttribute('a
 
 const initialScale=(initialShape===1||initialShape===2)?.80:1;
 const uniforms={uProgress:{value:1.4},uTime:{value:0},uDepartureTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uViewport:{value:new T.Vector2(innerWidth,innerHeight)},uStyleFrom:{value:new T.Vector3()},uStyleTo:{value:new T.Vector3()},uFlutterTarget:{value:initialShape===2?1:0},uPortraitFrame:{value:new T.Matrix4()},uTargetFrame:{value:new T.Matrix4()},uScaleFrom:{value:initialScale},uScaleTo:{value:initialScale}};
+uniforms.uGalaxyReveal={value:0};
+uniforms.uOrbitLight={value:new T.Vector2(1,1)};
 const motionGLSL=`
   attribute vec3 aFrom,aTo,aC1,aC2,aColorFrom,aColorTo;
   attribute vec4 aSeed;attribute float aPart;
   uniform float uProgress,uTime,uPixel,uFlutterTarget,uScaleFrom,uScaleTo,uDepartureTime;
+  uniform float uGalaxyReveal;
+  uniform vec2 uOrbitLight;
   uniform vec3 uStyleFrom,uStyleTo;
   uniform mat4 uPortraitFrame,uTargetFrame;
   ${portraitOrbitGLSL}
@@ -124,7 +128,8 @@ const particleMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrit
     vSpark=max(step(.987,aSeed.w),orbiting*step(.91,aSeed.z));float twinkle=pow(max(0.0,sin(uTime*1.8+aSeed.z*100.0)),22.0)*vSpark;
     vColor=mix(mix(aColorFrom,aColorTo,p),vec3(.56,.34,.15),orbiting*.75)*(1.78+twinkle*1.25)*mix(1.0,.84,detail);
     float orbitOpacity=mix(orbitFade(uDepartureTime,aSeed),orbitFade(uTime,aSeed),p);
-    vAlpha=mix(.88,.62,nebula)*flicker*mix(1.0,orbitOpacity,orbiting);
+    float orbitLight=mix(uOrbitLight.x,uOrbitLight.y,p);
+    vAlpha=mix(.88,.62,nebula)*flicker*mix(1.0,orbitOpacity*orbitLight,orbiting);
     vec4 mv=modelViewMatrix*vec4(pos,1.0);
     gl_PointSize=clamp((1.7+aSeed.x*1.8+vSpark*2.7+twinkle*3.0)*uPixel*(11.2/-mv.z)*(1.0+nebula*.14)*mix(uScaleFrom,uScaleTo,p)*mix(1.0,.50,detail),.65,14.0);
     gl_Position=projectionMatrix*mv;
@@ -145,7 +150,7 @@ const trailMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:f
   float orbiting=uStyleTo.y*orbitMember(),t=progress(aLag*.24),p=easeFlight(t),head=progress(0.0);
   vec3 pos=path(p,uTime-aLag*.95);
   float flight=smoothstep(.02,.12,t)*(1.0-smoothstep(.93,1.0,head));
-  float circling=orbiting*smoothstep(.62,1.0,head)*.46;
+  float circling=orbiting*smoothstep(.62,1.0,head)*.46*uGalaxyReveal*uOrbitLight.y;
   vColor=mix(aColorFrom,aColorTo,p)*mix(3.1,1.4,aLag);
   vColor=mix(vColor,vec3(1.35,.92,.48)*mix(1.0,.5,aLag),orbiting*smoothstep(.6,1.0,head));
   vAlpha=pow(1.0-aLag,1.8)*max(flight*.72,circling);
@@ -166,7 +171,7 @@ const headMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:fa
  vertexShader:motionGLSL+`varying vec3 vColor;varying float vAlpha;void main(){
   float t=progress(0.0),p=easeFlight(t),orbiting=uStyleTo.y*orbitMember();
   vec4 mv=modelViewMatrix*vec4(path(p,uTime),1.0);
-  float settled=smoothstep(.62,1.0,t)*orbiting;
+  float settled=smoothstep(.62,1.0,t)*orbiting*uGalaxyReveal*uOrbitLight.y;
   vColor=mix(mix(aColorFrom,aColorTo,p)*2.8,vec3(1.65,1.18,.65),settled);
   vAlpha=max(smoothstep(.02,.10,t)*(1.0-smoothstep(.90,1.0,t))*.80,settled*.48)*mix(1.0,orbitFade(uTime,aSeed),settled);
   gl_PointSize=clamp(mix(8.0+aSeed.x*5.0,5.0+aSeed.x*3.0,settled)*uPixel*(11.0/-mv.z),2.0,20.0);
@@ -193,7 +198,11 @@ let nebulaIteration=0,nebulaTitle='A spiral galaxy of wishes';
 function nebulaExtent(){
  const frame=framingElement.getBoundingClientRect(),halfHeight=sceneFraming().distance*Math.tan(T.MathUtils.degToRad(18));
  const worldPerPixel=halfHeight/Math.max(1,frame.height);
- return {x:worldPerPixel*frame.width*1.12,y:worldPerPixel*(phase===4?innerHeight:frame.height)*1.08};
+ return {
+  x:worldPerPixel*frame.width*1.12,
+  y:worldPerPixel*(phase===4?innerHeight:frame.height)*1.08,
+  portraitX:frame.width<=600&&phase===1?portrait.group.position.x:undefined,
+ };
 }
 function makeNebula(){const style=nebulaIteration++,extent=nebulaExtent();nebulaTitle=fillNebula(nebulaPositions,nebulaColors,style,extent);galaxyDust.refresh(style,extent);}
 
@@ -209,7 +218,6 @@ const orbit=new T.Points(orbitGeo,new T.PointsMaterial({vertexColors:true,size:.
 const groundFrame=new T.Group();groundFrame.matrixAutoUpdate=false;groundFrame.add(orbit);scene.add(groundFrame);
 
 let shapeIndex=initialShape,phase=0,transitionStart=-100,transitionDuration=3.0,transitioning=false,turn=0,userOrbit=false;
-makeNebula();nebulaIteration=0;
 const titles=['The wishing tree','Your faithful starlight','Little paws & butterfly wishes','Reindeer on a midnight journey','Gifts from the heart'];
 const action=document.querySelector('#action'),form=document.querySelector('#form'),number=document.querySelector('#number');
 const scatterPrompt='轻触，让星光散开';
@@ -252,6 +260,9 @@ function beginTransition(destination,isScatter){
  colorFrom.set(colorTo);
  uniforms.uStyleFrom.value.copy(uniforms.uStyleTo.value);
  uniforms.uScaleFrom.value=uniforms.uScaleTo.value;
+ const spiralBesidePortrait=innerWidth<=600&&phase===1&&(nebulaIteration-1)%2===1;
+ uniforms.uOrbitLight.value.set(uniforms.uOrbitLight.value.y,spiralBesidePortrait?.60:1);
+ uniforms.uGalaxyReveal.value=innerWidth<=600?0:1;
  to.set(destination.positions);colorTo.set(destination.colors);
  uniforms.uStyleTo.value.set(Number(isScatter),Number(isScatter&&phase!==4),Number(phase===3));
  uniforms.uFlutterTarget.value=Number(!isScatter&&shapeIndex===2);
@@ -391,8 +402,14 @@ function animate(){
  orbit.visible=orbit.material.opacity>.01;
  if(showGround){groundFrame.matrix.copy(root.matrixWorld);groundFrame.matrixWorldNeedsUpdate=true;orbit.position.y=(-2.98-root.position.y)/root.scale.y+2.7;orbit.rotation.y+=dt*.035;}
  sky.rotation.z=Math.sin(now*.035)*.014;controls.update();portrait.update(now,dt,camera,framingRatio);
- uniforms.uPortraitFrame.value.copy(portrait.group.matrixWorld);galaxyDust.update(now,dt,phase===1||phase===4);
- maleAuraOpacity=T.MathUtils.damp(maleAuraOpacity,phase===3?1:0,3,dt);maleAura.setOpacity(maleAuraOpacity);maleAuraGroup.quaternion.copy(camera.quaternion);maleAura.update(now,framingRatio);coupleDust.update(now,dt,phase===3);snow.update(now);sky.visible=innerWidth>600;composer.render();
+ uniforms.uPortraitFrame.value.copy(portrait.group.matrixWorld);
+ const galaxyVisible=phase===1||phase===4;
+ const reveal=innerWidth<=600?T.MathUtils.smoothstep(now-transitionStart-transitionDuration,0,.60):1;
+ uniforms.uGalaxyReveal.value=galaxyVisible?reveal:0;
+ galaxyDust.update(now,dt,uniforms.uGalaxyReveal.value);
+ maleAuraOpacity=T.MathUtils.damp(maleAuraOpacity,phase===3?(innerWidth<=600?.68:.84):0,3,dt);
+ maleAura.setOpacity(maleAuraOpacity);maleAuraGroup.quaternion.copy(camera.quaternion);maleAura.update(now,framingRatio);
+ coupleDust.update(now,dt,phase===3&&!transitioning,framingRatio);snow.update(now);sky.visible=innerWidth>600;composer.render();
  if(now-obstacleRefresh>.5){shootingStars.setSceneExclusions(sceneObstacles());obstacleRefresh=now;}
 }
 form.textContent=titles[shapeIndex];number.textContent=`0${shapeIndex+1} / 0${shapes.length}`;

@@ -5,6 +5,7 @@ const ember=new T.Color('#bd785b'),rose=new T.Color('#e9b2a7'),gold=new T.Color(
 // An immersive galaxy field: broad dusty arms and diffuse clouds, never geometric rings.
 export function fillNebula(positions,colors,iteration,extent={x:8,y:5}){
  const count=positions.length/3,style=iteration%2;
+ const portraitX=style===1?extent.portraitX:undefined;
  for(let i=0;i<count;i++){
   const slot=i/count;let x,y,z,intensity;
   if(slot<.10){
@@ -37,6 +38,19 @@ export function fillNebula(positions,colors,iteration,extent={x:8,y:5}){
   }else{
    x=(Math.random()-.5)*2.6;y=(Math.random()-.5)*2.2;z=-2.8+Math.random()*3.4;intensity=.30+Math.random()*.30;
   }
+  if(portraitX!==undefined){
+   if(slot<.86){
+    // Offset the bright core and tilt the arms without narrowing their span.
+    x+=slot<.10?.18:.16+y*.15;
+    y=y*1.22+.12*x+.06;
+    const behindPortrait=1-T.MathUtils.smoothstep(x,-.65,.18);
+    z-=.45+behindPortrait*1.25;
+   }
+   // Feather the spiral beside the silhouette and leave a few dim stars in that space.
+   const horizontal=(x*extent.x-portraitX)/1.28;
+   const vertical=(y*extent.y+.20)/3.15;
+   intensity*=T.MathUtils.lerp(.07,1,T.MathUtils.smoothstep(Math.hypot(horizontal,vertical),.45,1.35));
+  }
   x=T.MathUtils.clamp(x,-1.45,1.45);y=T.MathUtils.clamp(y,-1.28,1.28);
   positions.set([x*extent.x,y*extent.y,z],i*3);
   const c=ember.clone().lerp(rose,.22+Math.random()*.30).lerp(gold,.32+Math.random()*.30);
@@ -56,5 +70,18 @@ export function createGalaxyDust(root,renderer){
   vertexShader:`attribute float aHaze;uniform float uTime,uOpacity,uPixel;varying vec3 vColor;varying float vAlpha;void main(){vec3 p=position;p+=vec3(sin(uTime*.12+p.y),cos(uTime*.09+p.x),0.0)*.035;vec4 mv=modelViewMatrix*vec4(p,1.0);vColor=color*1.8;vAlpha=uOpacity*mix(.20+.08*sin(uTime*.7+p.x*3.0),.043,aHaze);gl_PointSize=clamp(mix(1.65,24.0,aHaze)*uPixel*(14.0/-mv.z),.75,mix(3.5,42.0,aHaze));gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`varying vec3 vColor;varying float vAlpha;void main(){float d=length(gl_PointCoord-.5)*2.0;if(d>1.0)discard;gl_FragColor=vec4(vColor,vAlpha*exp(-d*d*6.0));}`
  });const points=new T.Points(geometry,material);points.frustumCulled=false;root.add(points);let opacity=0;
- return {refresh(style,extent){fillNebula(positions,colors,style,extent);for(let i=2;i<positions.length;i+=3)positions[i]-=1.5;geometry.attributes.position.needsUpdate=true;geometry.attributes.color.needsUpdate=true;},update(time,dt,active){opacity=T.MathUtils.damp(opacity,active?.92:0,2.4,dt);uniforms.uOpacity.value=opacity;uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*Math.min(1,renderer.domElement.clientHeight/innerHeight);}};
+ return {
+  refresh(style,extent){
+   fillNebula(positions,colors,style,extent);
+   for(let i=2;i<positions.length;i+=3)positions[i]-=1.5;
+   geometry.attributes.position.needsUpdate=true;geometry.attributes.color.needsUpdate=true;
+   opacity=0;uniforms.uOpacity.value=0;points.visible=false;
+  },
+  update(time,dt,visibility){
+   opacity=T.MathUtils.damp(opacity,.92*visibility,visibility>0?3.4:5,dt);
+   points.visible=opacity>.002;
+   uniforms.uOpacity.value=opacity;uniforms.uTime.value=time;
+   uniforms.uPixel.value=renderer.getPixelRatio();
+  }
+ };
 }
