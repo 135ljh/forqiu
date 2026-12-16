@@ -67,15 +67,15 @@ export function createShootingStars(){
  function resize(){width=innerWidth;height=innerHeight;dpr=Math.min(devicePixelRatio,2);canvas.width=width*dpr;canvas.height=height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);exclusions=Array.from(document.querySelectorAll('.wordmark,.season,h1,.wish,#particle-wish,#music-toggle,footer')).map(el=>{const r=el.getBoundingClientRect();return {left:r.left-10,right:r.right+10,top:r.top-8,bottom:r.bottom+8};});}
  resize();window.addEventListener('resize',resize);
  function spawn(time){
-  const small=width<600,expanded=document.body.dataset.phase==='1';
+  const small=width<=600,expanded=document.body.dataset.phase==='1';
+  const obstacles=small?[]:exclusions.concat(sceneExclusions);
   for(let attempt=0;attempt<55;attempt++){
    const rightMargin=Math.random()<(expanded?.18:.35);let x,y,dx;
    if(small){
-    // Longer diagonals also enter through the side sky below the heading.
-    const side=Math.random()<.72,leftSide=Math.random()<.40;
-    x=width*(side?(leftSide?.055+Math.random()*.13:1.04+Math.random()*.30):.76+Math.random()*.28);
-    y=height*(side?.27+Math.random()*.38:.015+Math.random()*.17);
-    dx=-width*(side?(leftSide?.25+Math.random()*.18:.34+Math.random()*.28):.40+Math.random()*.32);
+    const side=Math.random()<.32;
+    x=width*(side?1.03+Math.random()*.18:.50+Math.random()*.55);
+    y=height*(side?.20+Math.random()*.48:-.08+Math.random()*.43);
+    dx=-width*(.48+Math.random()*.42);
    }else{
     x=width*(rightMargin?1.04+Math.random()*.08:.70+Math.random()*.20);
     y=height*(rightMargin?.18+Math.random()*.13:.015+Math.random()*.05);
@@ -84,10 +84,11 @@ export function createShootingStars(){
    const dy=-dx*(small?.65:.50);
    // All sky meteors share one diagonal. Reserve the lower frame and reject text crossings.
    if(y+dy>height*(small?.81:.47))continue;
+   // Mobile meteors may pass behind the heading. The static stars and snow remain full-screen.
    let blocked=false;
-   for(let j=0;j<=16&&!blocked;j++){
+   for(let j=0;j<=16&&obstacles.length&&!blocked;j++){
     const t=j/16,px=x+dx*t,py=y+dy*t;
-    blocked=exclusions.concat(sceneExclusions).some(r=>px>r.left&&px<r.right&&py>r.top&&py<r.bottom);
+    blocked=obstacles.some(r=>px>r.left&&px<r.right&&py>r.top&&py<r.bottom);
    }
    if(blocked)continue;
    meteors.push({born:time,duration:(small?1.55:1.15)+Math.random()*.80,x,y,dx,dy,length:Math.min(210,width*((small?.20:.12)+Math.random()*.09)),seed:Math.random()});

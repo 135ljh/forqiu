@@ -23,8 +23,8 @@ window.addEventListener('error',e=>showError(e.error||e));
 window.addEventListener('unhandledrejection',e=>showError(e.reason));
 
 const sceneElement=document.querySelector('#scene');
-function stageSize(){const r=sceneElement.getBoundingClientRect();return {width:Math.max(1,r.width),height:Math.max(1,r.height)};}
-const mobile=innerWidth<600,count=mobile?23000:34000;
+const framingElement=document.querySelector('#scene-framing');
+const mobile=innerWidth<=600,count=mobile?23000:34000;
 const shapes=Array(5),companionSources={},pendingShapes=new Map();
 const maleUmbrella={positions:new Float32Array(count*3),colors:new Float32Array(count*3),accent:new Float32Array(count)};
 let malePromise;
@@ -54,7 +54,7 @@ await ensureShape(initialShape);
 const scene=new T.Scene();
 const camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.1,90);
 const renderer=new T.WebGLRenderer({alpha:true,antialias:false,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.4:1.65));
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;
 renderer.setClearColor(0x08060c,0);
 renderer.domElement.setAttribute('aria-label','Click to scatter, restore, then transform the Christmas particles');
@@ -82,58 +82,67 @@ data.setAttribute('aPart',new T.BufferAttribute(parts,1));
 data.setAttribute('aMaleDetail',new T.BufferAttribute(maleUmbrella.accent,1));
 data.setAttribute('position',new T.BufferAttribute(from,3));data.setAttribute('aFrom',new T.BufferAttribute(from,3));data.setAttribute('aTo',new T.BufferAttribute(to,3));data.setAttribute('aC1',new T.BufferAttribute(c1,3));data.setAttribute('aC2',new T.BufferAttribute(c2,3));data.setAttribute('aColorFrom',new T.BufferAttribute(colorFrom,3));data.setAttribute('aColorTo',new T.BufferAttribute(colorTo,3));data.setAttribute('aSeed',new T.BufferAttribute(seeds,4));
 
-const uniforms={uMale:{value:0},uProgress:{value:1.4},uTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uViewport:{value:new T.Vector2(innerWidth,innerHeight)},uNebula:{value:0},uBurst:{value:0},uOrbitTarget:{value:0},uFlutterTarget:{value:initialShape===2?1:0},uPortraitToRoot:{value:new T.Matrix4()},uPointScale:{value:(initialShape===1||initialShape===2)?.80:1}};
+const initialScale=(initialShape===1||initialShape===2)?.80:1;
+const uniforms={uProgress:{value:1.4},uTime:{value:0},uDepartureTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uViewport:{value:new T.Vector2(innerWidth,innerHeight)},uStyleFrom:{value:new T.Vector3()},uStyleTo:{value:new T.Vector3()},uFlutterTarget:{value:initialShape===2?1:0},uPortraitFrame:{value:new T.Matrix4()},uTargetFrame:{value:new T.Matrix4()},uScaleFrom:{value:initialScale},uScaleTo:{value:initialScale}};
 const motionGLSL=`
   attribute vec3 aFrom,aTo,aC1,aC2,aColorFrom,aColorTo;
   attribute vec4 aSeed;attribute float aPart;
-  uniform float uProgress,uTime,uPixel,uNebula,uBurst,uPointScale,uOrbitTarget,uFlutterTarget;
-  uniform mat4 uPortraitToRoot;
+  uniform float uProgress,uTime,uPixel,uFlutterTarget,uScaleFrom,uScaleTo,uDepartureTime;
+  uniform vec3 uStyleFrom,uStyleTo;
+  uniform mat4 uPortraitFrame,uTargetFrame;
   ${portraitOrbitGLSL}
   ${charmMotionGLSL}
   float orbitMember(){return 1.0-step(.14,aSeed.w);}
+  vec3 destinationAt(float time){
+   if(uFlutterTarget*aPart>.5)return (uPortraitFrame*vec4(butterflyFlight(time,aTo),1.0)).xyz;
+   if(uStyleTo.y*orbitMember()>.5)return (uPortraitFrame*vec4(portraitOrbit(time,aSeed),1.0)).xyz;
+   if(uStyleTo.x>.5){
+    float a=sin(time*.09)*.035;
+    vec3 p=aTo;p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;
+    return p+vec3(sin(time*.38+aSeed.x*17.0),cos(time*.31+aSeed.z*12.0),sin(time*.29+aSeed.x*11.0))*.022;
+   }
+   return (uTargetFrame*vec4(aTo,1.0)).xyz;
+  }
   vec3 path(float p,float time){
-   vec3 destination=mix(aTo,(uPortraitToRoot*vec4(butterflyFlight(time,aTo),1.0)).xyz,uFlutterTarget*aPart);
-   destination=mix(destination,(uPortraitToRoot*vec4(portraitOrbit(time,aSeed),1.0)).xyz,uOrbitTarget*orbitMember());
-   float s=1.0-p;return s*s*s*aFrom+3.0*s*s*p*aC1+3.0*s*p*p*aC2+p*p*p*destination;
+   float s=1.0-p;
+   return s*s*s*aFrom+3.0*s*s*p*aC1+3.0*s*p*p*aC2+p*p*p*destinationAt(time);
   }
   float progress(float lag){return clamp((uProgress-aSeed.y-lag),0.0,1.0);}
+  float easeFlight(float t){return t*t*t*(10.0+t*(-15.0+6.0*t));}
 
 `;
 const particleMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  vertexShader:motionGLSL+`
-  attribute float aMaleDetail;uniform float uMale;varying vec3 vColor;varying float vAlpha,vSpark;
+  attribute float aMaleDetail;varying vec3 vColor;varying float vAlpha,vSpark;
   void main(){
-    float t=progress(0.0),p=t*t*(3.0-2.0*t);
+    float t=progress(0.0),p=easeFlight(t);
     vec3 pos=path(p,uTime);
-    float detail=uMale*aMaleDetail*p;
-    float orbiting=uOrbitTarget*orbitMember()*p;
-    float nebula=uNebula*smoothstep(.4,1.0,t)*(1.0-orbiting);
-    float a=sin(uTime*.09)*.035*nebula;
-    mat2 rot=mat2(cos(a),-sin(a),sin(a),cos(a));pos.xz=rot*pos.xz;
-    pos+=vec3(sin(uTime*.38+aSeed.x*17.0),cos(uTime*.31+aSeed.z*12.0),sin(uTime*.29+aSeed.x*11.0))*.022*nebula;
-    pos*=1.0+uBurst*.09;
+    vec3 style=mix(uStyleFrom,uStyleTo,p);
+    float detail=style.z*aMaleDetail,orbiting=style.y*orbitMember();
+    float nebula=style.x*(1.0-orbiting);
     float flicker=.80+.20*sin(uTime*(1.1+aSeed.x)+aSeed.z*120.0);
-    vSpark=max(step(.987,aSeed.w),orbitMember()*step(.91,aSeed.z)*uOrbitTarget);float twinkle=pow(max(0.0,sin(uTime*1.8+aSeed.z*100.0)),22.0)*vSpark;
+    vSpark=max(step(.987,aSeed.w),orbiting*step(.91,aSeed.z));float twinkle=pow(max(0.0,sin(uTime*1.8+aSeed.z*100.0)),22.0)*vSpark;
     vColor=mix(mix(aColorFrom,aColorTo,p),vec3(.56,.34,.15),orbiting*.75)*(1.78+twinkle*1.25)*mix(1.0,.84,detail);
-    vAlpha=mix(.88,.62,nebula)*flicker*mix(1.0,orbitFade(uTime,aSeed),orbiting);
+    float orbitOpacity=mix(orbitFade(uDepartureTime,aSeed),orbitFade(uTime,aSeed),p);
+    vAlpha=mix(.88,.62,nebula)*flicker*mix(1.0,orbitOpacity,orbiting);
     vec4 mv=modelViewMatrix*vec4(pos,1.0);
-    gl_PointSize=clamp((1.7+aSeed.x*1.8+vSpark*2.7+twinkle*3.0)*uPixel*(11.2/-mv.z)*(1.0+nebula*.14)*uPointScale*mix(1.0,.50,detail),.65,14.0);
+    gl_PointSize=clamp((1.7+aSeed.x*1.8+vSpark*2.7+twinkle*3.0)*uPixel*(11.2/-mv.z)*(1.0+nebula*.14)*mix(uScaleFrom,uScaleTo,p)*mix(1.0,.50,detail),.65,14.0);
     gl_Position=projectionMatrix*mv;
   }`,
  fragmentShader:`varying vec3 vColor;varying float vAlpha,vSpark;
   void main(){vec2 uv=gl_PointCoord-.5;float d=length(uv)*2.0;if(d>1.0)discard;float core=exp(-d*d*12.0);float halo=exp(-d*d*4.5)*.30;float cross=(exp(-abs(uv.x)*65.0)*exp(-abs(uv.y)*10.0)+exp(-abs(uv.y)*65.0)*exp(-abs(uv.x)*10.0))*.22*vSpark;gl_FragColor=vec4(vColor*(1.0+core*.55),vAlpha*(core+halo+cross));}`
 });
-const particles=new T.Points(data,particleMaterial);particles.frustumCulled=false;root.add(particles);
+const particles=new T.Points(data,particleMaterial);particles.frustumCulled=false;scene.add(particles);
 
 // Trails reuse the same particle and cubic path. No screen-space accumulation or unrelated endpoints.
-const meteorCount=260,segments=28,trailGeo=new T.BufferGeometry(),trailVertices=meteorCount*segments*6;
+const meteorCount=mobile?170:260,segments=mobile?20:28,trailGeo=new T.BufferGeometry(),trailVertices=meteorCount*segments*6;
 const trailArrays={};
 for(const [key,size] of [['position',3],['aFrom',3],['aTo',3],['aC1',3],['aC2',3],['aColorFrom',3],['aColorTo',3],['aSeed',4],['aPart',1],['aLag',1],['aEdge',1]]){trailArrays[key]=new Float32Array(trailVertices*size);trailGeo.setAttribute(key,new T.BufferAttribute(trailArrays[key],size));}
 const meteorIds=Array.from({length:meteorCount},(_,i)=>Math.floor((i+.5)*count/meteorCount));
 const trailMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
  vertexShader:motionGLSL+`attribute float aLag,aEdge;uniform vec2 uViewport;varying vec3 vColor;varying float vAlpha,vEdge;
  void main(){
-  float orbiting=uOrbitTarget*orbitMember(),t=progress(aLag*.27),p=t*t*(3.0-2.0*t),head=progress(0.0);
+  float orbiting=uStyleTo.y*orbitMember(),t=progress(aLag*.24),p=easeFlight(t),head=progress(0.0);
   vec3 pos=path(p,uTime-aLag*.95);
   float flight=smoothstep(.02,.12,t)*(1.0-smoothstep(.93,1.0,head));
   float circling=orbiting*smoothstep(.62,1.0,head)*.46;
@@ -150,12 +159,12 @@ const trailMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:f
  }`,
  fragmentShader:`varying vec3 vColor;varying float vAlpha,vEdge;void main(){float soft=exp(-vEdge*vEdge*3.8);gl_FragColor=vec4(vColor,vAlpha*soft);}`
 });
-const trails=new T.Mesh(trailGeo,trailMaterial);trails.frustumCulled=false;trails.visible=false;root.add(trails);
+const trails=new T.Mesh(trailGeo,trailMaterial);trails.frustumCulled=false;trails.visible=false;scene.add(trails);
 const headGeo=new T.BufferGeometry();
 for(const [key,size] of [['position',3],['aFrom',3],['aTo',3],['aC1',3],['aC2',3],['aColorFrom',3],['aColorTo',3],['aSeed',4],['aPart',1]])headGeo.setAttribute(key,new T.BufferAttribute(new Float32Array(meteorCount*size),size));
 const headMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  vertexShader:motionGLSL+`varying vec3 vColor;varying float vAlpha;void main(){
-  float t=progress(0.0),p=t*t*(3.0-2.0*t),orbiting=uOrbitTarget*orbitMember();
+  float t=progress(0.0),p=easeFlight(t),orbiting=uStyleTo.y*orbitMember();
   vec4 mv=modelViewMatrix*vec4(path(p,uTime),1.0);
   float settled=smoothstep(.62,1.0,t)*orbiting;
   vColor=mix(mix(aColorFrom,aColorTo,p)*2.8,vec3(1.65,1.18,.65),settled);
@@ -165,7 +174,7 @@ const headMaterial=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:fa
  }`,
  fragmentShader:`varying vec3 vColor;varying float vAlpha;void main(){float d=length(gl_PointCoord-.5)*2.0;if(d>1.0)discard;float core=exp(-d*d*32.0);float halo=exp(-d*d*5.0)*.24;gl_FragColor=vec4(vColor*(1.0+core),vAlpha*(core+halo));}`
 });
-const heads=new T.Points(headGeo,headMaterial);heads.frustumCulled=false;heads.visible=false;root.add(heads);
+const heads=new T.Points(headGeo,headMaterial);heads.frustumCulled=false;heads.visible=false;scene.add(heads);
 function refreshTrails(){
  let v=0;
  const endpoints=[0,0,1,0,1,1],edges=[-1,1,-1,1,1,-1];
@@ -179,9 +188,13 @@ function refreshTrails(){
 }
 
 const nebulaPositions=new Float32Array(count*3),nebulaColors=new Float32Array(count*3);
-const galaxyDust=createGalaxyDust(root,renderer);
+const galaxyDust=createGalaxyDust(scene,renderer);
 let nebulaIteration=0,nebulaTitle='A spiral galaxy of wishes';
-function nebulaExtent(){const {width,height}=stageSize(),aspect=width/height,distance=sceneFraming().distance;const halfHeight=distance*Math.tan(T.MathUtils.degToRad(18));return {x:halfHeight*aspect*1.12,y:halfHeight*1.08};}
+function nebulaExtent(){
+ const frame=framingElement.getBoundingClientRect(),halfHeight=sceneFraming().distance*Math.tan(T.MathUtils.degToRad(18));
+ const worldPerPixel=halfHeight/Math.max(1,frame.height);
+ return {x:worldPerPixel*frame.width*1.12,y:worldPerPixel*(phase===4?innerHeight:frame.height)*1.08};
+}
 function makeNebula(){const style=nebulaIteration++,extent=nebulaExtent();nebulaTitle=fillNebula(nebulaPositions,nebulaColors,style,extent);galaxyDust.refresh(style,extent);}
 
 // Quiet background stars and two elliptical dust orbits around the sculpture.
@@ -191,55 +204,72 @@ skyGeo.setAttribute('position',new T.BufferAttribute(skyP,3));skyGeo.setAttribut
 const sky=new T.Points(skyGeo,new T.PointsMaterial({vertexColors:true,size:.017,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false}));scene.add(sky);
 const orbitGeo=new T.BufferGeometry(),orbitP=new Float32Array(1700*3),orbitC=new Float32Array(1700*3);
 for(let i=0;i<1700;i++){const a=Math.random()*Math.PI*2,r=2.8+Math.random()*.75;orbitP.set([Math.cos(a)*r,-2.7+(Math.random()-.5)*.12,Math.sin(a)*r*.65],i*3);const c=new T.Color('#dc9569').multiplyScalar(.25+Math.random()*.4);orbitC.set([c.r,c.g,c.b],i*3);}
-orbitGeo.setAttribute('position',new T.BufferAttribute(orbitP,3));orbitGeo.setAttribute('color',new T.BufferAttribute(orbitC,3));const orbit=new T.Points(orbitGeo,new T.PointsMaterial({vertexColors:true,size:.012,transparent:true,opacity:.7,blending:T.AdditiveBlending,depthWrite:false}));root.add(orbit);
+orbitGeo.setAttribute('position',new T.BufferAttribute(orbitP,3));orbitGeo.setAttribute('color',new T.BufferAttribute(orbitC,3));
+const orbit=new T.Points(orbitGeo,new T.PointsMaterial({vertexColors:true,size:.012,transparent:true,opacity:.7,blending:T.AdditiveBlending,depthWrite:false}));
+const groundFrame=new T.Group();groundFrame.matrixAutoUpdate=false;groundFrame.add(orbit);scene.add(groundFrame);
 
 let shapeIndex=initialShape,phase=0,transitionStart=-100,transitionDuration=3.0,transitioning=false,turn=0,userOrbit=false;
 makeNebula();nebulaIteration=0;
 const titles=['The wishing tree','Your faithful starlight','Little paws & butterfly wishes','Reindeer on a midnight journey','Gifts from the heart'];
 const action=document.querySelector('#action'),form=document.querySelector('#form'),number=document.querySelector('#number');
-const orbitPoint=new Float32Array(3),orbitVector=new T.Vector3();
-function updateOrbitFrame(){
- root.updateMatrixWorld(true);portrait.group.updateMatrixWorld(true);
- uniforms.uPortraitToRoot.value.copy(root.matrixWorld).invert().multiply(portrait.group.matrixWorld);
+const scatterPrompt='轻触，让星光散开';
+const sampledPoint=new Float32Array(3),worldPoint=new T.Vector3();
+function destinationAt(index,time,out){
+ const k=index*3,seed=index*4;
+ if(uniforms.uFlutterTarget.value&&parts[index]){
+  sampleButterflyFlight(time,to[k],to[k+1],to[k+2],sampledPoint);
+  return out.fromArray(sampledPoint).applyMatrix4(uniforms.uPortraitFrame.value);
+ }
+ const style=uniforms.uStyleTo.value;
+ if(style.y&&seeds[seed+3]<ORBIT_FRACTION){
+  samplePortraitOrbit(time,seeds[seed],seeds[seed+2],seeds[seed+3],sampledPoint);
+  return out.fromArray(sampledPoint).applyMatrix4(uniforms.uPortraitFrame.value);
+ }
+ if(style.x){
+  const a=Math.sin(time*.09)*.035,c=Math.cos(a),s=Math.sin(a),seedX=seeds[seed],seedZ=seeds[seed+2];
+  return out.set(c*to[k]+s*to[k+2]+Math.sin(time*.38+seedX*17)*.022,
+   to[k+1]+Math.cos(time*.31+seedZ*12)*.022,-s*to[k]+c*to[k+2]+Math.sin(time*.29+seedX*11)*.022);
+ }
+ return out.fromArray(to,k).applyMatrix4(uniforms.uTargetFrame.value);
+}
+function setTargetFrame(){
+ const layout=sculptureLayout();
+ root.position.set(layout.x,layout.y,0);
+ root.scale.set(layout.scale*(layout.width||1),layout.scale,layout.scale);
+ root.rotation.set(0,0,0);
+ updateTargetFrame();
+}
+function updateTargetFrame(){
+ root.updateMatrixWorld(true);
+ uniforms.uTargetFrame.value.copy(root.matrixWorld);
 }
 function beginTransition(destination,isScatter){
- const wasOrbiting=uniforms.uOrbitTarget.value===1,wasFluttering=uniforms.uFlutterTarget.value===1,departureTime=uniforms.uTime.value;
- updateOrbitFrame();
+ const departureTime=uniforms.uTime.value;
+ uniforms.uDepartureTime.value=departureTime;
  portrait.setGalaxyMode(isScatter&&phase!==4);
- uniforms.uMale.value=phase===3?1:0;
- uniforms.uPointScale.value=phase===3?.78:(shapeIndex===1||shapeIndex===2)&&!isScatter?.80:1;
- from.set(to);colorFrom.set(colorTo);
- if(wasFluttering){for(let i=Math.ceil(count*BUTTERFLY_START);i<count;i++){
-  const k=i*3;sampleButterflyFlight(departureTime,from[k],from[k+1],from[k+2],orbitPoint);
-  orbitVector.fromArray(orbitPoint).applyMatrix4(uniforms.uPortraitToRoot.value).toArray(from,k);
- }}
- // Capture the very same orbiting points, in the current sculpture frame, before sending them home.
- if(wasOrbiting){
-  for(let i=0;i<count;i++)if(seeds[i*4+3]<ORBIT_FRACTION){
-   samplePortraitOrbit(departureTime,seeds[i*4],seeds[i*4+2],seeds[i*4+3],orbitPoint);
-   orbitVector.fromArray(orbitPoint).applyMatrix4(uniforms.uPortraitToRoot.value).toArray(from,i*3);
-   colorFrom[i*3]=colorFrom[i*3]*.25+.56*.75;
-   colorFrom[i*3+1]=colorFrom[i*3+1]*.25+.34*.75;
-   colorFrom[i*3+2]=colorFrom[i*3+2]*.25+.15*.75;
-  }
- }
+ // Snapshot the rendered world positions before moving the destination frame.
+ for(let i=0;i<count;i++)destinationAt(i,departureTime,worldPoint).toArray(from,i*3);
+ colorFrom.set(colorTo);
+ uniforms.uStyleFrom.value.copy(uniforms.uStyleTo.value);
+ uniforms.uScaleFrom.value=uniforms.uScaleTo.value;
  to.set(destination.positions);colorTo.set(destination.colors);
- uniforms.uOrbitTarget.value=isScatter&&phase!==4?1:0;uniforms.uFlutterTarget.value=!isScatter&&shapeIndex===2?1:0;
+ uniforms.uStyleTo.value.set(Number(isScatter),Number(isScatter&&phase!==4),Number(phase===3));
+ uniforms.uFlutterTarget.value=Number(!isScatter&&shapeIndex===2);
+ uniforms.uScaleTo.value=phase===3?.78:(shapeIndex===1||shapeIndex===2)&&!isScatter?.80:1;
+ turn=0;
+ setTargetFrame();
  for(let i=0;i<count;i++){
   const k=i*3,ax=from[k],ay=from[k+1],az=from[k+2];
-  let bx=to[k],by=to[k+1],bz=to[k+2];
-  if(isScatter&&phase!==4&&seeds[i*4+3]<ORBIT_FRACTION){
-   samplePortraitOrbit(departureTime+transitionDuration,seeds[i*4],seeds[i*4+2],seeds[i*4+3],orbitPoint);
-   orbitVector.fromArray(orbitPoint).applyMatrix4(uniforms.uPortraitToRoot.value);
-   bx=orbitVector.x;by=orbitVector.y;bz=orbitVector.z;
-  }
+  const arrivalTime=departureTime+transitionDuration*(1+seeds[i*4+1])/1.24;
+  const {x:bx,y:by,z:bz}=destinationAt(i,arrivalTime,worldPoint);
   const side=i%2?1:-1,bend=(isScatter?1.35:1.0)*(.55+seeds[i*4]*1.7),dx=bx-ax,dz=bz-az;
   const angle=seeds[i*4+2]*Math.PI*2,swirlX=Math.cos(angle)*bend,swirlZ=Math.sin(angle)*bend;
-  c1[k]=ax+dx*.23+swirlX-dz*.28*side;c1[k+1]=ay+(by-ay)*.20+Math.sin(angle)*1.4;c1[k+2]=az+dz*.23+swirlZ+dx*.28*side;
+  c1[k]=ax+dx*.12+swirlX-dz*.22*side;c1[k+1]=ay+(by-ay)*.12+Math.sin(angle)*1.4;c1[k+2]=az+dz*.12+swirlZ+dx*.22*side;
   c2[k]=ax+dx*.78-swirlZ*.6;c2[k+1]=ay+(by-ay)*.83+Math.cos(angle)*.8;c2[k+2]=az+dz*.78+swirlX*.6;
  }
  for(const name of ['aFrom','aTo','aC1','aC2','aColorFrom','aColorTo'])data.attributes[name].needsUpdate=true;
- uniforms.uNebula.value=isScatter?1:0;uniforms.uProgress.value=0;transitionStart=performance.now()/1000;transitioning=true;trails.visible=true;heads.visible=true;refreshTrails();
+ uniforms.uProgress.value=0;transitioning=true;trails.visible=true;heads.visible=true;refreshTrails();
+ transitionStart=performance.now()/1000;
  document.body.dataset.transition='moving';
 }
 let preparing=false;
@@ -248,7 +278,7 @@ async function advance(){
  const next=nextSceneState(shapeIndex,phase,shapes.length);
  if(next.kind==='next'||next.kind==='couple'||next.kind==='restart'){
   const text=action.textContent;preparing=true;document.querySelector('#interact').disabled=true;
-  action.textContent='Gathering the next wonder…';
+  action.textContent='星光正在赶来…';
   try{if(next.kind==='couple')await ensureMale();else await ensureShape(next.shape);errorBox.hidden=true;}
   catch(error){showError(error);return;}
   finally{preparing=false;document.querySelector('#interact').disabled=false;action.textContent=text;}
@@ -257,22 +287,22 @@ async function advance(){
  document.body.dataset.ending=phase===3?'couple':phase===4?'finale':'none';
  if(next.kind==='restart'){
   wishes.setFinale(false);wishes.next(0);portrait.setFinale(false);
-  beginTransition(shapes[0],false);action.textContent='Click the Christmas lights to transform';form.textContent=titles[0];
+  beginTransition(shapes[0],false);action.textContent=scatterPrompt;form.textContent=titles[0];
  }else if(next.kind==='finale'){
   makeNebula();portrait.setFinale(true,nebulaExtent());wishes.setFinale(true);
   beginTransition({positions:nebulaPositions,colors:nebulaColors},true);
-  action.textContent='Click to begin the magic again';form.textContent='A sky full of happiness';
+  action.textContent='轻触，重回圣诞夜';form.textContent='A sky full of happiness';
  }else if(next.kind==='couple'){
   wishes.next(20);beginTransition(maleUmbrella,false);
-  action.textContent='Click to send our wishes to the stars';form.textContent='The wish behind the gift';
+  action.textContent='轻触，把心愿送给星空';form.textContent='The wish behind the gift';
  }else{
   wishes.next(next.kind==='next'&&shapeIndex===2?12:undefined);
   if(next.kind==='scatter'){
    makeNebula();beginTransition({positions:nebulaPositions,colors:nebulaColors},true);
-   action.textContent='Click to call the stardust home';form.textContent=nebulaTitle;
+   action.textContent='轻触，唤回星光';form.textContent=nebulaTitle;
   }else{
    beginTransition(shapes[shapeIndex],false);form.textContent=titles[shapeIndex];
-   action.textContent=next.kind==='restore'?'Click to discover the next wonder':'Click the Christmas lights to transform';
+   action.textContent=next.kind==='restore'?'轻触，邂逅下一幕':scatterPrompt;
   }
  }
  number.textContent=`0${shapeIndex+1} / 0${shapes.length}`;
@@ -289,7 +319,7 @@ renderer.domElement.addEventListener('pointercancel',()=>{down=null;});
 controls.addEventListener('start',()=>userOrbit=true);controls.addEventListener('end',()=>userOrbit=false);
 
 function sculptureLayout(){
- if(phase===1||phase>=3)return {x:0,y:0,scale:1};
+ if(phase===3)return {x:0,y:0,scale:1};
  if(shapeIndex===1)return {x:1.60,y:-1.43,scale:.60};
  if(shapeIndex===2)return {x:1.75,y:-.98,scale:.80};
  if(shapeIndex===3)return {x:1.85,y:-.78,scale:1.55,width:.82};
@@ -297,20 +327,26 @@ function sculptureLayout(){
  return {x:1.75,y:-.20,scale:.96};
 }
 function sceneFraming(){
- const {width,height}=stageSize(),aspect=width/height,small=innerWidth<600,couple=phase===3;
- const deerNeedsRoom=(small||aspect<1.25)&&shapeIndex===3&&phase!==1&&phase!==4;
+ const {width,height}=framingElement.getBoundingClientRect(),aspect=width/Math.max(1,height),small=innerWidth<=600,couple=phase===3;
+ const deerNeedsRoom=(small||aspect<1.25)&&shapeIndex===3;
  const span=deerNeedsRoom?9.4:7.9;
  return {x:couple?-.85:deerNeedsRoom?.65:0,y:couple?(small?.65:.25):0,
   distance:Math.max(small?(couple?12.4:10.0):(couple?15.3:13.4),span/(2*Math.tan(T.MathUtils.degToRad(18))*aspect))};
 }
 
+const framing=sceneFraming();
+camera.position.set(framing.x,framing.y+.25,framing.distance);
+controls.target.set(framing.x,framing.y,0);controls.update();
+setTargetFrame();
+portrait.group.position.set(-1.95,-.33,.15);portrait.group.scale.setScalar(.95);
+let framingRatio=1;
 function resize(){
- const {width:w,height:h}=stageSize(),aspect=w/h;
- const framing=sceneFraming();camera.aspect=aspect;camera.position.set(framing.x,framing.y+.25,framing.distance);
- camera.clearViewOffset();camera.updateProjectionMatrix();controls.target.set(framing.x,framing.y,0);controls.update();
- const layout=sculptureLayout();root.position.set(layout.x,layout.y,0);root.scale.set(layout.scale*(layout.width||1),layout.scale,layout.scale);
- portrait.group.position.set(-1.95,-.33,.15);portrait.group.scale.setScalar(.95);
- renderer.setSize(w,h);composer.setSize(w,h);uniforms.uPixel.value=renderer.getPixelRatio()*Math.min(1,h/innerHeight);uniforms.uViewport.value.set(w,h);
+ const viewport=sceneElement.getBoundingClientRect(),frame=framingElement.getBoundingClientRect();
+ const w=Math.max(1,viewport.width),h=Math.max(1,viewport.height),frameHeight=Math.max(1,frame.height);
+ // Extend the projection around the reserved composition into the entire canvas.
+ camera.setViewOffset(w,frameHeight,0,viewport.top-frame.top,w,h);
+ framingRatio=Math.min(1,frameHeight/h);
+ renderer.setSize(w,h);composer.setSize(w,h);uniforms.uPixel.value=renderer.getPixelRatio()*framingRatio;uniforms.uViewport.value.set(w,h);
  if((phase===1||phase===4)&&!transitioning){
   const style=Math.max(0,nebulaIteration-1),extent=nebulaExtent();
   fillNebula(nebulaPositions,nebulaColors,style,extent);galaxyDust.refresh(style,extent);if(phase===4)portrait.refreshFinale(extent);
@@ -318,8 +354,6 @@ function resize(){
  }
 }
 resize();window.addEventListener('resize',resize);
-let previousStageWidth=stageSize().width,previousStageHeight=stageSize().height;
-new ResizeObserver(()=>{const {width,height}=stageSize();if(Math.abs(width-previousStageWidth)<.5&&Math.abs(height-previousStageHeight)<.5)return;previousStageWidth=width;previousStageHeight=height;resize();}).observe(sceneElement);
 let previous=performance.now()/1000;
 function sceneObstacles(){
  if(phase===1||phase===4)return [];
@@ -340,15 +374,25 @@ let obstacleRefresh=-100;
 function animate(){
  requestAnimationFrame(animate);const now=performance.now()/1000,dt=Math.min(.05,now-previous);previous=now;uniforms.uTime.value=now;
  if(transitioning){const p=(now-transitionStart)/transitionDuration*1.24;uniforms.uProgress.value=p;if(p>=1.24){uniforms.uProgress.value=1.4;transitioning=false;trails.visible=phase===1;heads.visible=phase===1;document.body.dataset.transition='settled';}}
- if(phase>=3){root.rotation.y=T.MathUtils.damp(root.rotation.y,0,4,dt);root.rotation.z=T.MathUtils.damp(root.rotation.z,0,4,dt);}
- else if(!userOrbit){turn+=dt;root.rotation.y=shapeIndex===0?Math.sin(turn*.13)*.22:Math.sin(turn*.17)*.16;root.rotation.z=Math.sin(now*.18)*.008;}
- const layout=sculptureLayout();root.position.x=T.MathUtils.damp(root.position.x,layout.x,3.5,dt);root.position.y=T.MathUtils.damp(root.position.y,layout.y,3.5,dt);root.scale.x=T.MathUtils.damp(root.scale.x,layout.scale*(layout.width||1),3.5,dt);root.scale.y=T.MathUtils.damp(root.scale.y,layout.scale,3.5,dt);root.scale.z=root.scale.y;
- const framing=sceneFraming(),distance=T.MathUtils.damp(camera.position.distanceTo(controls.target),framing.distance,3.5,dt);
- const lookX=T.MathUtils.damp(controls.target.x,framing.x,3.5,dt),lookY=T.MathUtils.damp(controls.target.y,framing.y,3.5,dt);
+ if(!transitioning&&!userOrbit&&phase!==1&&phase<3){
+  turn+=dt;const idle=T.MathUtils.smoothstep(turn,0,1.4);
+  root.rotation.y=Math.sin(turn*(shapeIndex===0?.13:.17))*(shapeIndex===0?.22:.16)*idle;
+  root.rotation.z=Math.sin(now*.18)*.008*idle;
+  updateTargetFrame();
+ }
+ const framing=sceneFraming();
+ const cameraDt=transitioning?dt*T.MathUtils.smoothstep(now-transitionStart,.30,1.15):dt;
+ const distance=T.MathUtils.damp(camera.position.distanceTo(controls.target),framing.distance,2.4,cameraDt);
+ const lookX=T.MathUtils.damp(controls.target.x,framing.x,2.4,cameraDt),lookY=T.MathUtils.damp(controls.target.y,framing.y,2.4,cameraDt);
  camera.position.x+=lookX-controls.target.x;camera.position.y+=lookY-controls.target.y;controls.target.set(lookX,lookY,0);
  camera.position.sub(controls.target).setLength(distance).add(controls.target);
- orbit.visible=phase!==1&&phase<3;orbit.position.y=(-2.98-root.position.y)/root.scale.y+2.7;orbit.rotation.y+=dt*.035;sky.rotation.z=Math.sin(now*.035)*.014;controls.update();portrait.update(now,dt,camera);updateOrbitFrame();galaxyDust.update(now,dt,phase===1||phase===4);
- maleAuraOpacity=T.MathUtils.damp(maleAuraOpacity,phase===3?1:0,3,dt);maleAura.setOpacity(maleAuraOpacity);maleAuraGroup.quaternion.copy(camera.quaternion);maleAura.update(now);coupleDust.update(now,dt,phase===3);snow.update(now);sky.visible=innerWidth>600;composer.render();
+ const showGround=phase!==1&&phase<3&&!transitioning;
+ orbit.material.opacity=T.MathUtils.damp(orbit.material.opacity,showGround?.7:0,4,dt);
+ orbit.visible=orbit.material.opacity>.01;
+ if(showGround){groundFrame.matrix.copy(root.matrixWorld);groundFrame.matrixWorldNeedsUpdate=true;orbit.position.y=(-2.98-root.position.y)/root.scale.y+2.7;orbit.rotation.y+=dt*.035;}
+ sky.rotation.z=Math.sin(now*.035)*.014;controls.update();portrait.update(now,dt,camera,framingRatio);
+ uniforms.uPortraitFrame.value.copy(portrait.group.matrixWorld);galaxyDust.update(now,dt,phase===1||phase===4);
+ maleAuraOpacity=T.MathUtils.damp(maleAuraOpacity,phase===3?1:0,3,dt);maleAura.setOpacity(maleAuraOpacity);maleAuraGroup.quaternion.copy(camera.quaternion);maleAura.update(now,framingRatio);coupleDust.update(now,dt,phase===3);snow.update(now);sky.visible=innerWidth>600;composer.render();
  if(now-obstacleRefresh>.5){shootingStars.setSceneExclusions(sceneObstacles());obstacleRefresh=now;}
 }
 form.textContent=titles[shapeIndex];number.textContent=`0${shapeIndex+1} / 0${shapes.length}`;

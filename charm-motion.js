@@ -9,7 +9,7 @@ export function sampleButterflyFlight(time,x,y,z,out){
  sampleCharmWing(time,x,y,z,out);
  const a=time*.18+.40,bank=Math.sin(a+.5)*.16,c=Math.cos(bank),s=Math.sin(bank);
  const dx=(out[0]-.22)*.62,dy=(out[1]-2.0)*.62;
- out[0]=Math.cos(a)*1.40+dx*c-dy*s;
+ out[0]=.17+Math.cos(a)*1.32+dx*c-dy*s;
  out[1]=.55+Math.sin(a)*3.0+dx*s+dy*c;
  out[2]=.25-Math.sin(a)*.70+out[2]*.62;
  return out;
@@ -23,6 +23,6 @@ export const charmMotionGLSL=`
   vec3 wing=charmWing(time,p);float a=time*.18+.40,bank=sin(a+.5)*.16;
   vec2 q=(wing.xy-vec2(.22,2.0))*.62;
   q=vec2(q.x*cos(bank)-q.y*sin(bank),q.x*sin(bank)+q.y*cos(bank));
-  return vec3(cos(a)*1.40+q.x,.55+sin(a)*3.0+q.y,.25-sin(a)*.70+wing.z*.62);
+  return vec3(.17+cos(a)*1.32+q.x,.55+sin(a)*3.0+q.y,.25-sin(a)*.70+wing.z*.62);
  }
 `;

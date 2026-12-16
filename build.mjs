@@ -17,7 +17,7 @@ html=html.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/,'');
 html=html.replace(/<script type="module" src="\.\/(?:music|app)\.js[^>]*><\/script>/g,'');
 html=html.replace(/<!-- app-entry:start -->[\s\S]*?<!-- app-entry:end -->/,'');
 html=html.replace('</body>',`<!-- app-entry:start --><script type="module" src="./${path.relative(root,path.resolve(entry)).replaceAll('\\','/')}"></script><!-- app-entry:end --></body>`);
-html=html.replace(/style\.css\?v=[^"']+/,'style.css?v=fast-sky-1');
+html=html.replace(/style\.css\?v=[^"']+/,'style.css?v=smooth-sky-1');
 html=html.replace('preload="auto"','preload="none"').replace('src="./assets/mistletoe.mp3"','src="./assets/mistletoe-lite.mp3"');
 html=html.replace('<button id="interact" type="button">','<button id="interact" type="button" disabled>');
 await writeFile(path.join(root,'index.html'),html);

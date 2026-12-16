@@ -10,9 +10,9 @@ export async function createPortrait(scene,renderer){
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(pos,3));geometry.setAttribute('aColor',new T.BufferAttribute(col,3));geometry.setAttribute('aSeed',new T.BufferAttribute(seed,2));geometry.setAttribute('aDetail',new T.BufferAttribute(detail,1));
  const galaxyPos=new Float32Array(count*3),galaxyCol=new Float32Array(count*3);
  geometry.setAttribute('aGalaxy',new T.BufferAttribute(galaxyPos,3));geometry.setAttribute('aGalaxyColor',new T.BufferAttribute(galaxyCol,3));
- const uniforms={uStageLight:{value:1},uFinale:{value:0},uGalaxyToPortrait:{value:new T.Matrix4()},uTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uEnergy:{value:0}};
+ const uniforms={uStageLight:{value:1},uCompact:{value:0},uFinale:{value:0},uGalaxyToPortrait:{value:new T.Matrix4()},uTime:{value:0},uPixel:{value:renderer.getPixelRatio()},uEnergy:{value:0}};
  const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor,aGalaxy,aGalaxyColor;attribute vec2 aSeed;attribute float aDetail;uniform float uTime,uPixel,uEnergy,uFinale,uStageLight;uniform mat4 uGalaxyToPortrait;varying vec3 vColor;varying float vAlpha,vSpark,vDetail;
+  vertexShader:`attribute vec3 aColor,aGalaxy,aGalaxyColor;attribute vec2 aSeed;attribute float aDetail;uniform float uTime,uPixel,uEnergy,uFinale,uStageLight,uCompact;uniform mat4 uGalaxyToPortrait;varying vec3 vColor;varying float vAlpha,vSpark,vDetail;
    void main(){
     float t=clamp((uFinale-aSeed.y*.10)/.90,0.0,1.0),blend=t*t*(3.0-2.0*t);
     vec3 destination=(uGalaxyToPortrait*vec4(aGalaxy,1.0)).xyz;
@@ -25,13 +25,15 @@ export async function createPortrait(scene,renderer){
     vDetail=aDetail*(1.0-blend);
     float faceLight=dot(aColor,vec3(.2126,.7152,.0722));
     float facialTone=mix(.78,1.12,smoothstep(.10,.75,faceLight));
+    float phoneTone=mix(.74,1.25,smoothstep(.18,.68,faceLight))/(1.0+.16*max(0.0,faceLight-1.0));
+    facialTone=mix(facialTone,phoneTone,uCompact);
     vec3 portraitColor=aColor*mix(1.0,facialTone,vDetail);
     vSpark=step(.973,aSeed.y)*(1.0-vDetail);
     vColor=mix(portraitColor,aGalaxyColor*1.35,blend)*(1.30+vSpark*twinkle*2.2+uEnergy*.16)*mix(1.0,.95,vDetail);
-    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend);
+    vAlpha=mix(.60+aSeed.y*.22,.42+aSeed.x*.14,blend)*(1.0+uEnergy*max(0.0,ripple)*.12)*mix(uStageLight,1.0,blend)*(1.0+.16*vDetail*uCompact);
     vec4 mv=modelViewMatrix*vec4(p,1.0);
     float point=(1.15+aSeed.y*1.15+aSeed.x*.45+vSpark*twinkle*2.0)*mix(1.0,.50,vDetail);
-    gl_PointSize=clamp(point*uPixel*(12.0/-mv.z),.65,7.5);gl_Position=projectionMatrix*mv;
+    gl_PointSize=clamp(point*uPixel*(12.0/-mv.z),.65+.42*vDetail*uCompact,7.5);gl_Position=projectionMatrix*mv;
    }`,
   fragmentShader:`varying vec3 vColor;varying float vAlpha,vSpark,vDetail;void main(){vec2 uv=gl_PointCoord-.5;float d=length(uv)*2.0;if(d>1.0)discard;float core=exp(-d*d*15.0),halo=exp(-d*d*5.0)*mix(.20,.065,vDetail);float cross=(exp(-abs(uv.x)*65.0)*exp(-abs(uv.y)*12.0)+exp(-abs(uv.y)*65.0)*exp(-abs(uv.x)*12.0))*.16*vSpark;gl_FragColor=vec4(vColor*(1.0+core*.3),vAlpha*(core+halo+cross));}`
  });
@@ -54,10 +56,11 @@ export async function createPortrait(scene,renderer){
    for(const x of [-1.07,1.07])for(const y of [-2.85,3.20]){corner.set(x,y,0).applyMatrix4(group.matrixWorld).project(camera);const sx=(corner.x*.5+.5)*rect.width+rect.left,sy=(-corner.y*.5+.5)*rect.height+rect.top;minX=Math.min(minX,sx);maxX=Math.max(maxX,sx);minY=Math.min(minY,sy);maxY=Math.max(maxY,sy);}
    return clientX>=minX-12&&clientX<=maxX+12&&clientY>=minY&&clientY<=maxY;
   },
-  update(time,dt,camera){const age=time-burstTime,target=age<7.8?Math.sin(Math.min(1,age/.45)*Math.PI/2)*Math.min(1,(7.8-age)/2):0;energy=T.MathUtils.damp(energy,target*.35,4,dt);uniforms.uEnergy.value=energy;uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*Math.min(1,renderer.domElement.clientHeight/innerHeight);const progress=T.MathUtils.clamp((time-finaleStart)/3.0,0,1);
+  update(time,dt,camera,framingRatio){const age=time-burstTime,target=age<7.8?Math.sin(Math.min(1,age/.45)*Math.PI/2)*Math.min(1,(7.8-age)/2):0;energy=T.MathUtils.damp(energy,target*.35,4,dt);uniforms.uEnergy.value=energy;uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*framingRatio;const progress=T.MathUtils.clamp((time-finaleStart)/3.0,0,1);
    uniforms.uFinale.value=finaleFrom+(finaleTarget-finaleFrom)*progress;
-   uniforms.uStageLight.value=innerWidth<600?T.MathUtils.clamp(renderer.domElement.clientHeight/innerHeight*1.4,.58,1):1;
-   sparkles.setOpacity(1-uniforms.uFinale.value);sparkles.update(time);group.quaternion.copy(camera.quaternion);
+   uniforms.uCompact.value=Number(framingRatio<1);
+   uniforms.uStageLight.value=T.MathUtils.clamp(framingRatio*1.4,.58,1);
+   sparkles.setOpacity(1-uniforms.uFinale.value);sparkles.update(time,framingRatio);group.quaternion.copy(camera.quaternion);
    group.updateMatrixWorld(true);uniforms.uGalaxyToPortrait.value.copy(group.matrixWorld).invert();if(age>=7.8)document.body.dataset.portraitAura=galaxyMode?'galaxy':'idle';},
   dispose(){sparkles.dispose();geometry.dispose();material.dispose();scene.remove(group);}
  };

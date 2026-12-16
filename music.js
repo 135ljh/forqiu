@@ -8,10 +8,10 @@ audio.volume=0;
 function show(next){
  status=next;button.dataset.state=next;document.body.dataset.music=next;
  invite.hidden=!['blocked','error'].includes(next);
- inviteButton.textContent=next==='error'?'Retry music':'Enable music';
+ inviteButton.textContent=next==='error'?'重试播放':'开启音乐';
  const playing=next==='playing';button.setAttribute('aria-pressed',String(playing));
- label.textContent=playing?'Music on':next==='loading'?'Starting…':next==='error'?'Retry music':next==='blocked'?'Enable music':'Music off';
- button.setAttribute('aria-label',playing?'Pause Mistletoe background music':'Play Mistletoe background music');
+ label.textContent=playing?'音乐已开启':next==='loading'?'音乐加载中…':next==='error'?'重试播放':'开启音乐';
+ button.setAttribute('aria-label',playing?'暂停背景音乐':'播放背景音乐');
  button.title='Mistletoe · Justin Bieber';
 }
 function fade(target,duration,done){

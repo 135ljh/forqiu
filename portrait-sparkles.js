@@ -59,5 +59,5 @@ export function createPortraitSparkles(group,renderer,report=true){
  });
  const dust=new T.Points(dustGeometry,dustMaterial);dust.frustumCulled=false;group.add(dust);
  if(report){document.body.dataset.portraitAccents=String(count);document.body.dataset.portraitAccentStyle='rising-helix';}
- return {setOpacity(value){uniforms.uOpacity.value=value;},update(time){uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*Math.min(1,renderer.domElement.clientHeight/innerHeight);uniforms.uViewport.value.set(renderer.domElement.clientWidth,renderer.domElement.clientHeight);},dispose(){for(const [object,g,m] of [[ribbons,geometry,material],[heads,headGeometry,headMaterial],[dust,dustGeometry,dustMaterial]]){group.remove(object);g.dispose();m.dispose();}}};
+ return {setOpacity(value){uniforms.uOpacity.value=value;},update(time,framingRatio=1){uniforms.uTime.value=time;uniforms.uPixel.value=renderer.getPixelRatio()*framingRatio;uniforms.uViewport.value.set(renderer.domElement.clientWidth,renderer.domElement.clientHeight);},dispose(){for(const [object,g,m] of [[ribbons,geometry,material],[heads,headGeometry,headMaterial],[dust,dustGeometry,dustMaterial]]){group.remove(object);g.dispose();m.dispose();}}};
 }
