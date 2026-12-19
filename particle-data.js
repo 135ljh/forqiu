@@ -1,6 +1,8 @@
 import { gunzipSync } from 'fflate';
 
 // QIU3 stores the integrated light and depth of each grain, not source pixels.
+// Upgraded champagne-gold / warm ivory / subtle rose-gold ramp so dark suede boots
+// and tailored coats glow like sculpted 24K stardust instead of muddy brown.
 function decodeGold(view,count){
  if(view.byteLength!==8+count*7)throw Error('Incomplete gold particles');
  const data=new Float32Array(count*8);
@@ -11,8 +13,12 @@ function decodeGold(view,count){
   y+=view.getUint8(j+count)+256*view.getInt8(j+3*count);
   const tone=view.getUint8(j+5*count)/255,light=32*tone*tone;
   const t=Math.min(1,Math.max(0,(y/1024+2.95)/5.4));
-  data[k]=x/1024;data[k+1]=y/1024;data[k+2]=view.getUint8(j+4*count)*.26/255;
-  data[k+3]=light;data[k+4]=light*(.26+.42*t);data[k+5]=light*(.074+.31*t*t);
+  // Richer 3D sculptural relief depth (0..0.38) so orbiting reveals real volume
+  data[k]=x/1024;data[k+1]=y/1024;data[k+2]=view.getUint8(j+4*count)*.38/255;
+  // Luxury champagne-gold gradient: antique gold at boots -> luminous champagne -> pearl ivory near face
+  data[k+3]=light*(.96+.08*t);
+  data[k+4]=light*(.50+.34*t);
+  data[k+5]=light*(.20+.43*t*t);
   data[k+6]=view.getUint8(j+6*count)/15;
   data[k+7]=(Math.imul(i+1,0x9e3779b1)>>>0)/4294967296;
  }

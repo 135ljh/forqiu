@@ -67,3 +67,29 @@ body[data-ending="finale"]::before{opacity:1;transition:opacity 1.35s .25s}
  footer{gap:8px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}.caption #form{font-size:12px}
  #music-invite{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 }
+
+/* Luxury 8-chapter storyline rail, poetic Chinese subtitle & galaxy scatter toggle */
+.caption{gap:7px;max-width:340px}
+.caption-row{display:flex;align-items:baseline;gap:12px}
+#chapter-rail{display:flex;align-items:center;gap:8px;margin-bottom:2px;pointer-events:auto}
+.rail-dot{width:7px;height:7px;padding:0;border-radius:99px;border:1px solid #d9b17c55;background:#f0cba01c;cursor:pointer;transition:width .35s cubic-bezier(.22,1,.36,1),background .35s,border-color .35s,box-shadow .35s}
+.rail-dot:hover{border-color:#f6d49b;background:#f6d49b66}
+.rail-dot.passed{background:#d4a26a66;border-color:#d4a26a99}
+.rail-dot.active{width:24px;background:linear-gradient(90deg,#e4a765,#fff0ce);border-color:#fff0ce;box-shadow:0 0 12px #f6c27888}
+#story-line{margin:2px 0 0;font:12px/1.65 "Songti SC","Noto Serif CJK SC",SimSun,Georgia,serif;letter-spacing:.07em;color:#d6bea3;opacity:0;transform:translateY(4px);transition:opacity .65s ease,transform .65s ease}
+#story-line.visible{opacity:.92;transform:translateY(0)}
+.footer-controls{display:flex;align-items:center;gap:10px}
+#scatter-toggle{border:1px solid #bc906035;background:#140e1799;backdrop-filter:blur(10px);border-radius:50px;padding:13px 16px;color:#d8be9b;display:flex;align-items:center;gap:7px;font:12px Georgia,"Songti SC","Noto Serif CJK SC",SimSun,serif;letter-spacing:.07em;cursor:pointer;transition:background .3s,border-color .3s,color .3s;white-space:nowrap}
+#scatter-toggle[hidden]{display:none}
+#scatter-toggle:hover,#scatter-toggle[aria-pressed="true"]{background:#34202cc9;border-color:#ecc58d88;color:#fff0d4}
+@media(min-width:601px){#music-invite{left:auto;right:4.2%;bottom:auto;top:214px;transform:none;padding:11px 15px;gap:14px;font-size:12px}}
+@media(max-width:900px){#story-line{font-size:11px}#scatter-toggle{padding:11px 13px;font-size:11px}}
+@media(max-width:600px){
+ .caption{align-items:center;gap:5px;max-width:100%}
+ #chapter-rail{justify-content:center;gap:7px}
+ .caption-row{justify-content:center;gap:10px}
+ #story-line{text-align:center;font-size:11px;line-height:1.45;letter-spacing:.05em}
+ .footer-controls{width:100%;gap:8px}
+ .footer-controls #interact{flex:1;width:auto}
+ #scatter-toggle{min-height:45px;padding:10px 13px;font-size:11px;flex-shrink:0}
+}
