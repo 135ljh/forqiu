@@ -333,6 +333,65 @@ export function createWinterStage(scene, renderer, mobile) {
  group.add(rainPoints);
 
  // ---------------------------------------------------------
+ // 4b. Chapter 08 Tight Embrace Warm Rose-Gold Heart-Ember Halo
+ // ---------------------------------------------------------
+ const embHaloCount = mobile ? 220 : 420;
+ const embHaloSeed = new Float32Array(embHaloCount * 4);
+ for (let i = 0; i < embHaloCount; i++) {
+  embHaloSeed.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4);
+ }
+ const embHaloGeo = new T.BufferGeometry();
+ embHaloGeo.setAttribute('position', new T.BufferAttribute(new Float32Array(embHaloCount * 3), 3));
+ embHaloGeo.setAttribute('aSeed', new T.BufferAttribute(embHaloSeed, 4));
+ const embHaloUniforms = {
+  uTime: { value: 0 },
+  uOpacity: { value: 0 },
+  uPixel: { value: renderer.getPixelRatio() },
+ };
+ const embHaloMat = new T.ShaderMaterial({
+  uniforms: embHaloUniforms,
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+  vertexShader: `
+   attribute vec4 aSeed;
+   uniform float uTime, uOpacity, uPixel;
+   varying vec3 vColor;
+   varying float vAlpha, vSpark;
+   void main() {
+    float cycle = fract(aSeed.x + uTime * (0.095 + aSeed.y * 0.075));
+    float angle = aSeed.z * 6.283185 + cycle * 4.2 + uTime * 0.16;
+    // Soft luminous sanctuary framing the embracing couple at (-0.96)
+    float radius = (1.15 + aSeed.w * 0.95) * (0.85 + 0.25 * sin(cycle * 3.14159));
+    float y = -2.75 + cycle * 6.35;
+    vec3 p = vec3(-0.96 + cos(angle) * radius, y, 0.14 + sin(angle) * radius * 0.58);
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    float fade = smoothstep(0.0, 0.18, cycle) * (1.0 - smoothstep(0.80, 1.0, cycle));
+    float twinkle = 0.65 + 0.35 * sin(uTime * 2.4 + aSeed.z * 70.0);
+    vSpark = step(0.84, aSeed.y);
+    vAlpha = uOpacity * fade * twinkle * (0.42 + 0.45 * aSeed.y);
+    vColor = mix(vec3(0.98, 0.66, 0.58), vec3(1.0, 0.92, 0.74), aSeed.y);
+    gl_PointSize = clamp((2.0 + aSeed.y * 2.8 + vSpark * 2.8) * uPixel * (11.5 / -mv.z), 1.3, 14.0);
+    gl_Position = projectionMatrix * mv;
+   }`,
+  fragmentShader: `
+   varying vec3 vColor;
+   varying float vAlpha, vSpark;
+   void main() {
+    vec2 uv = gl_PointCoord - 0.5;
+    float d2 = dot(uv, uv) * 4.0;
+    if (d2 > 1.0) discard;
+    float core = exp(-d2 * 13.0) + exp(-d2 * 4.2) * 0.34;
+    float cross = (exp(-abs(uv.x) * 52.0 - abs(uv.y) * 9.0) + exp(-abs(uv.y) * 52.0 - abs(uv.x) * 9.0)) * 0.30 * vSpark;
+    gl_FragColor = vec4(vColor * (1.1 + core * 0.35), vAlpha * (core + cross));
+   }`
+ });
+ const embHaloPoints = new T.Points(embHaloGeo, embHaloMat);
+ embHaloPoints.frustumCulled = false;
+ embHaloPoints.visible = false;
+ group.add(embHaloPoints);
+
+ // ---------------------------------------------------------
  // 5. Interactive Pointer Stardust Trail (3D Cursor Magic)
  // ---------------------------------------------------------
  const trailMax = mobile ? 90 : 160;
@@ -385,6 +444,7 @@ export function createWinterStage(scene, renderer, mobile) {
  let floorOpacity = 1.0;
  let coupleBlend = 0.0;
  let rainOpacity = 0.0;
+ let embHaloOpacity = 0.0;
 
  return {
   setMood({ a, b, strength }) {
@@ -414,7 +474,7 @@ export function createWinterStage(scene, renderer, mobile) {
     trailSize[idx] = 4.2 + Math.random() * 4.8;
    }
   },
-  update(time, dt, { showFloor, isCouple, framingRatio }) {
+  update(time, dt, { showFloor, isCouple, isEmbrace = false, framingRatio }) {
    const px = renderer.getPixelRatio() * framingRatio;
    auroraUniforms.uTime.value = time;
    auroraUniforms.uColorA.value.lerp(targetAuroraA, Math.min(1, dt * 1.6));
@@ -422,7 +482,7 @@ export function createWinterStage(scene, renderer, mobile) {
    auroraUniforms.uStrength.value = T.MathUtils.damp(auroraUniforms.uStrength.value, targetAuroraStrength, 2.0, dt);
 
    floorOpacity = T.MathUtils.damp(floorOpacity, showFloor ? 1.0 : 0.0, 3.0, dt);
-   coupleBlend = T.MathUtils.damp(coupleBlend, isCouple ? 1.0 : 0.0, 2.4, dt);
+   coupleBlend = T.MathUtils.damp(coupleBlend, (isCouple || isEmbrace) ? 1.0 : 0.0, 2.4, dt);
    floorPoints.visible = floorOpacity > 0.01;
    floorUniforms.uTime.value = time;
    floorUniforms.uOpacity.value = floorOpacity;
@@ -439,6 +499,12 @@ export function createWinterStage(scene, renderer, mobile) {
    rainUniforms.uTime.value = time;
    rainUniforms.uOpacity.value = rainOpacity;
    rainUniforms.uPixel.value = px;
+
+   embHaloOpacity = T.MathUtils.damp(embHaloOpacity, isEmbrace ? 0.94 : 0.0, 2.2, dt);
+   embHaloPoints.visible = embHaloOpacity > 0.01;
+   embHaloUniforms.uTime.value = time;
+   embHaloUniforms.uOpacity.value = embHaloOpacity;
+   embHaloUniforms.uPixel.value = px;
 
    let anyAlive = false;
    for (let i = 0; i < trailMax; i++) {

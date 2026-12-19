@@ -9,8 +9,8 @@ await mkdir(path.join(root,'dist'),{recursive:true});
 const editions=[];
 for(const mobile of [false,true]){
  const parts=[],files=[];
- for(const [key,stem] of Object.entries({portrait:'portrait-profile-v5',dog:'dog-particles',corgi:'corgi-charm-particles',butterfly:'butterfly-charm-particles',male:'umbrella-v5'})){
-  const compact=mobile&&!['portrait','male'].includes(key);
+ for(const [key,stem] of Object.entries({portrait:'portrait-profile-v5',dog:'dog-particles',corgi:'corgi-charm-particles',butterfly:'butterfly-charm-particles',male:'umbrella-v5',embraceHer:'embrace-her-v5',embraceHim:'embrace-him-v5'})){
+  const compact=mobile&&!['portrait','male','embraceHer','embraceHim'].includes(key);
   const url='./assets/'+stem+(compact?'-compact':'')+(mobile?'.mobile':'')+'.qp';
   const part=await readFile(path.join(root,url));
   let checksum=0;

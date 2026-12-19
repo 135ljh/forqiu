@@ -46,6 +46,7 @@ export async function startScene(sources, report) {
  }
  const maleUmbrella = createDog(count, sources.male);
  for (let i = 0; i < maleUmbrella.positions.length; i += 3) maleUmbrella.positions[i] -= 0.18;
+ const embraceHim = createDog(count, sources.embraceHim);
  report(96);
 
  const params = new URLSearchParams(location.search);
@@ -83,7 +84,7 @@ export async function startScene(sources, report) {
  const root = new T.Group();
  scene.add(root);
  const stage = createWinterStage(scene, renderer, mobile);
- const portrait = createPortrait(scene, renderer, sources.portrait);
+ const portrait = createPortrait(scene, renderer, sources.portrait, sources.embraceHer);
  sources = null;
  report(98);
 
@@ -101,7 +102,7 @@ export async function startScene(sources, report) {
 
  // Primary morphing particle geometry
  const startChap = CHAPTERS[initialChapter];
- const startData = startChap.mode === 'couple' ? maleUmbrella : shapes[startChap.shape];
+ const startData = startChap.mode === 'embrace' ? embraceHim : startChap.mode === 'couple' ? maleUmbrella : shapes[startChap.shape];
  const data = new T.BufferGeometry();
  const from = startData.positions.slice(), to = startData.positions.slice(), c1 = from.slice(), c2 = from.slice();
  const colorFrom = startData.colors.slice(), colorTo = startData.colors.slice(), seeds = new Float32Array(count * 4);
@@ -114,6 +115,7 @@ export async function startScene(sources, report) {
  const parts = Float32Array.from({ length: count }, (_, i) => i >= Math.ceil(count * BUTTERFLY_START) ? 1 : 0);
  data.setAttribute('aPart', new T.BufferAttribute(parts, 1));
  data.setAttribute('aMaleDetail', new T.BufferAttribute(maleUmbrella.accent, 1));
+ data.setAttribute('aEmbraceDetail', new T.BufferAttribute(embraceHim.accent, 1));
  data.setAttribute('position', new T.BufferAttribute(from, 3));
  data.setAttribute('aFrom', new T.BufferAttribute(from, 3));
  data.setAttribute('aTo', new T.BufferAttribute(to, 3));
@@ -123,15 +125,18 @@ export async function startScene(sources, report) {
  data.setAttribute('aColorTo', new T.BufferAttribute(colorTo, 3));
  data.setAttribute('aSeed', new T.BufferAttribute(seeds, 4));
 
- const initialScale = startChap.mode === 'couple' ? 0.78 : (startChap.shape === 1 || startChap.shape === 2) ? 0.82 : 1;
+ const startHuman = startChap.mode === 'couple' || startChap.mode === 'embrace';
+ const initialScale = startHuman ? 0.78 : (startChap.shape === 1 || startChap.shape === 2) ? 0.82 : 1;
  const uniforms = {
   uProgress: { value: 1.4 },
   uTime: { value: 0 },
   uDepartureTime: { value: 0 },
   uPixel: { value: renderer.getPixelRatio() },
   uViewport: { value: new T.Vector2(innerWidth, innerHeight) },
-  uStyleFrom: { value: new T.Vector3(0, 0, Number(startChap.mode === 'couple')) },
-  uStyleTo: { value: new T.Vector3(0, 0, Number(startChap.mode === 'couple')) },
+  uStyleFrom: { value: new T.Vector3(0, 0, Number(startHuman)) },
+  uStyleTo: { value: new T.Vector3(0, 0, Number(startHuman)) },
+  uEmbraceFrom: { value: Number(startChap.mode === 'embrace') },
+  uEmbraceTo: { value: Number(startChap.mode === 'embrace') },
   uFlutterTarget: { value: startChap.mode === 'sculpture' && startChap.shape === 2 ? 1 : 0 },
   uPortraitFrame: { value: new T.Matrix4() },
   uTargetFrame: { value: new T.Matrix4() },
@@ -174,12 +179,14 @@ export async function startScene(sources, report) {
  const particleMaterial = new T.ShaderMaterial({
   uniforms, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
   vertexShader: motionGLSL + `
-   attribute float aMaleDetail;uniform vec3 uFocus;uniform vec2 uBufferSize;varying float vMan,vSigma,vGlint;varying vec2 vCenter;varying vec3 vColor;varying float vAlpha,vSpark;
+   attribute float aMaleDetail,aEmbraceDetail;uniform float uEmbraceFrom,uEmbraceTo;uniform vec3 uFocus;uniform vec2 uBufferSize;varying float vMan,vSigma,vGlint;varying vec2 vCenter;varying vec3 vColor;varying float vAlpha,vSpark;
    void main(){
     float t=progress(0.0),p=easeFlight(t);
     vec3 pos=path(p,uTime);
     vec3 style=mix(uStyleFrom,uStyleTo,p);
-    float detail=style.z*aMaleDetail,orbiting=style.y*orbitMember();
+    float emb=mix(uEmbraceFrom,uEmbraceTo,p);
+    float rawDetail=mix(aMaleDetail,aEmbraceDetail,emb);
+    float detail=style.z*rawDetail,orbiting=style.y*orbitMember();
     float nebula=style.x*(1.0-orbiting);
     float flicker=.80+.20*sin(uTime*(1.2+aSeed.x)+aSeed.z*120.0);
     vSpark=max(step(.983,aSeed.w),orbiting*step(.90,aSeed.z));
@@ -191,7 +198,7 @@ export async function startScene(sources, report) {
     vMan=style.z;
     vGlint=0.0;
 
-    // Ethereal living stardust wisp on ~4.5% of outer umbrella-hero particles
+    // Ethereal living stardust wisp on ~4.5% of outer character particles
     float isWisp=step(.955,aSeed.x)*(1.0-detail)*vMan;
     float wispPhase=fract(uTime*(.16+aSeed.z*.11)+aSeed.w*9.31);
     float wispFade=sin(wispPhase*3.14159);
@@ -210,21 +217,27 @@ export async function startScene(sources, report) {
     }
     vSigma=1.0;
     if(vMan>0.0){
-     float scale=.00352*projectionMatrix[1][1]*uBufferSize.y/(-2.0*mv.z);
-     vSigma=mix(clamp(scale*(.58+.64*aSeed.x),.28,.86),clamp(scale*1.08,.36,.88),detail);
+     // During embrace (emb=1), match portrait.js's exact scale (0.00315), sigma & grain for 100% seamless unification!
+     float unitScale=mix(.00352,.00315,emb);
+     float scale=unitScale*projectionMatrix[1][1]*uBufferSize.y/(-2.0*mv.z);
+     float sigmaUmbrella=mix(clamp(scale*(.58+.64*aSeed.x),.28,.86),clamp(scale*1.08,.36,.88),detail);
+     float sigmaEmbrace=mix(clamp(scale*(.56+.66*pow(aSeed.x,1.15)),.27,.80),clamp(scale*.98,.35,.74),detail);
+     vSigma=mix(sigmaUmbrella,sigmaEmbrace,emb);
      float energy=scale*scale/(6.28318*vSigma*vSigma);
-     // Luminous champagne-gold crystalline particle vitality harmonized with the heroine!
-     float grain=mix(.36+4.45*pow(aSeed.z,3.25),.72+.74*aSeed.z,detail);
-     vec3 gold=mix(aColorFrom,aColorTo,p)*energy*grain*1.16;
+     float grainUmbrella=mix(.36+4.45*pow(aSeed.z,3.25),.72+.74*aSeed.z,detail)*1.16;
+     float grainEmbrace=mix(.29+3.35*pow(aSeed.z,3.5),.45+1.38*pow(aSeed.z,1.95),detail);
+     float grain=mix(grainUmbrella,grainEmbrace,emb);
+     vec3 gold=mix(aColorFrom,aColorTo,p)*energy*grain;
      gold=mix(gold,gold*vec3(1.05,.95,1.04),step(.74,aSeed.x)*(1.0-detail)*.40);
-     float glint=step(.964,aSeed.w)*(1.0-.65*detail);
+     float glintThresh=mix(.964,.976,emb);
+     float glint=step(glintThresh,aSeed.w)*(1.0-mix(.65,.88,emb)*detail);
      float manTwinkle=pow(max(0.0,sin(uTime*1.85+aSeed.z*95.0)),16.0);
-     gold+=glint*vec3(1.0,.82,.56)*(.28+.85*manTwinkle);
-     gold+=vec3(1.0,.86,.62)*isWisp*wispFade*.46;
+     gold+=glint*vec3(1.0,.82,.56)*(mix(.28,.20,emb)+mix(.85,.58,emb)*manTwinkle);
+     gold+=vec3(1.0,.86,.62)*isWisp*wispFade*.42;
      vGlint=glint*vMan;
-     vSigma+=glint*(.09+.34*manTwinkle);
+     vSigma+=glint*(.09+.30*manTwinkle);
      vColor=mix(vColor,gold,vMan);
-     vAlpha=mix(vAlpha,.95*mix(1.0,wispFade*.72,isWisp),vMan);
+     vAlpha=mix(vAlpha,.94*mix(1.0,wispFade*.72,isWisp),vMan);
      gl_PointSize=mix(gl_PointSize,6.4*vSigma+2.2,vMan);
     }
    }`,
@@ -363,6 +376,8 @@ export async function startScene(sources, report) {
  const currentChapter = () => CHAPTERS[chapterIndex];
  const isGalaxyView = () => scattered || currentChapter().mode === 'heart' || currentChapter().mode === 'finale';
  const isCoupleView = () => !scattered && currentChapter().mode === 'couple';
+ const isEmbraceView = () => !scattered && currentChapter().mode === 'embrace';
+ const isIntimateView = () => isCoupleView() || isEmbraceView();
  const isFinaleView = () => !scattered && currentChapter().mode === 'finale';
 
  // UI elements
@@ -412,23 +427,23 @@ export async function startScene(sources, report) {
    dot.classList.toggle('active', i === chapterIndex);
    dot.classList.toggle('passed', i < chapterIndex);
   });
-  document.body.dataset.ending = isCoupleView() ? 'couple' : isFinaleView() ? 'finale' : 'none';
+  document.body.dataset.ending = isEmbraceView() ? 'embrace' : isCoupleView() ? 'couple' : isFinaleView() ? 'finale' : 'none';
   document.body.dataset.shape = String(ch.shape);
   document.body.dataset.chapter = ch.id;
-  document.body.dataset.phase = isFinaleView() ? '4' : isCoupleView() ? '3' : isGalaxyView() ? '1' : '0';
+  document.body.dataset.phase = isFinaleView() ? '4' : isIntimateView() ? '3' : isGalaxyView() ? '1' : '0';
  }
 
  let frameRect = framingElement.getBoundingClientRect();
  function sceneFraming() {
   const { width, height } = frameRect, aspect = width / Math.max(1, height), small = innerWidth <= 600;
   const ch = currentChapter();
-  const couple = isCoupleView();
+  const couple = isCoupleView(), embrace = isEmbraceView();
   const deerNeedsRoom = (small || aspect < 1.25) && !scattered && ch.id === 'reindeer';
-  const span = couple ? 4.62 : deerNeedsRoom ? 9.4 : 7.85;
+  const span = embrace ? 3.85 : couple ? 4.62 : deerNeedsRoom ? 9.4 : 7.85;
   const baseDist = small ? ch.camera.distMobile : ch.camera.distDesktop;
   return {
-   x: couple ? -0.96 : deerNeedsRoom ? 0.60 : ch.camera.x,
-   y: couple ? (small ? 0.64 : 0.44) : ch.camera.y,
+   x: (couple || embrace) ? -0.96 : deerNeedsRoom ? 0.60 : ch.camera.x,
+   y: embrace ? (small ? 0.24 : 0.14) : couple ? (small ? 0.64 : 0.44) : ch.camera.y,
    azimuth: small ? ch.camera.azimuth * 0.45 : ch.camera.azimuth,
    distance: Math.max(baseDist, span / (2 * Math.tan(T.MathUtils.degToRad(18)) * aspect)),
   };
@@ -479,7 +494,7 @@ export async function startScene(sources, report) {
 
  function setTargetFrame() {
   const ch = currentChapter();
-  const layout = isCoupleView() ? { x: 0, y: 0, scale: 1, width: 1 } : ch.stage;
+  const layout = isIntimateView() ? { x: 0, y: 0, scale: 1, width: 1 } : ch.stage;
   root.position.set(layout.x, layout.y, 0);
   root.scale.set(layout.scale * (layout.width || 1), layout.scale, layout.scale);
   root.rotation.set(0, 0, 0);
@@ -494,20 +509,23 @@ export async function startScene(sources, report) {
   const departureTime = uniforms.uTime.value;
   uniforms.uDepartureTime.value = departureTime;
   const finale = isFinaleView();
-  const couple = isCoupleView();
+  const intimate = isIntimateView();
+  const embrace = isEmbraceView();
   portrait.setGalaxyMode(isScatter && !finale);
   for (let i = 0; i < count; i++) destinationAt(i, departureTime, worldPoint).toArray(from, i * 3);
   colorFrom.set(colorTo);
   uniforms.uStyleFrom.value.copy(uniforms.uStyleTo.value);
+  uniforms.uEmbraceFrom.value = uniforms.uEmbraceTo.value;
   uniforms.uScaleFrom.value = uniforms.uScaleTo.value;
   const keepOrbitSubtle = isScatter && !finale && (galaxyStyleForOrbit === GALAXY.HEART || (innerWidth <= 600 && galaxyStyleForOrbit === GALAXY.SPIRAL));
   uniforms.uOrbitLight.value.set(uniforms.uOrbitLight.value.y, keepOrbitSubtle ? 0.62 : 1);
   uniforms.uGalaxyReveal.value = 0;
   to.set(destination.positions);
   colorTo.set(destination.colors);
-  uniforms.uStyleTo.value.set(Number(isScatter), Number(isScatter && !finale), Number(couple));
-  uniforms.uFlutterTarget.value = Number(!isScatter && !couple && currentChapter().shape === 2);
-  uniforms.uScaleTo.value = couple ? 0.78 : (!isScatter && (currentChapter().shape === 1 || currentChapter().shape === 2)) ? 0.82 : 1;
+  uniforms.uStyleTo.value.set(Number(isScatter), Number(isScatter && !finale), Number(intimate));
+  uniforms.uEmbraceTo.value = Number(embrace);
+  uniforms.uFlutterTarget.value = Number(!isScatter && !intimate && currentChapter().shape === 2);
+  uniforms.uScaleTo.value = intimate ? 0.78 : (!isScatter && (currentChapter().shape === 1 || currentChapter().shape === 2)) ? 0.82 : 1;
   turn = 0;
   setTargetFrame();
   // Dramatic 3D swirling stardust vortex arcs between chapters!
@@ -550,13 +568,16 @@ export async function startScene(sources, report) {
    wishes.setFinale(true);
    beginTransition({ positions: nebulaPositions, colors: nebulaColors }, true, GALAXY.SPIRAL);
   } else {
+   portrait.setEmbrace(ch.mode === 'embrace');
    if (prevFinale) {
     wishes.setFinale(false, ch.wishIndex);
     portrait.setFinale(false);
    } else {
     wishes.next(ch.wishIndex);
    }
-   if (ch.mode === 'couple') {
+   if (ch.mode === 'embrace') {
+    beginTransition(embraceHim, false, GALAXY.HEART);
+   } else if (ch.mode === 'couple') {
     beginTransition(maleUmbrella, false, GALAXY.SPIRAL);
    } else if (ch.mode === 'heart' || scattered) {
     const gStyle = ch.mode === 'heart' ? GALAXY.HEART : ch.galaxy;
@@ -585,7 +606,7 @@ export async function startScene(sources, report) {
  window.addEventListener('keydown', e => {
   if (e.target !== document.body) return;
   if (e.code === 'KeyP') {
-   if (isCoupleView() || isFinaleView()) advance();
+   if (isIntimateView() || isFinaleView()) advance();
    else { portrait.celebrate(); wishes.next(); }
    return;
   }
@@ -606,7 +627,7 @@ export async function startScene(sources, report) {
  });
  renderer.domElement.addEventListener('pointerup', e => {
   if (down && !moved) {
-   if (isCoupleView() || isFinaleView()) advance();
+   if (isIntimateView() || isFinaleView()) advance();
    else if (portrait.hitTest(e.clientX, e.clientY, camera, renderer.domElement)) {
     portrait.celebrate();
     wishes.next();
@@ -662,8 +683,11 @@ export async function startScene(sources, report) {
  resize();
  window.addEventListener('resize', resize);
 
- // Handle direct deep-link into heart or finale chapters cleanly after resize
- if (startChap.mode === 'heart') {
+ // Handle direct deep-link into embrace, heart, or finale chapters cleanly after resize
+ if (startChap.mode === 'embrace') {
+  portrait.setEmbrace(true, true);
+  wishes.next(startChap.wishIndex);
+ } else if (startChap.mode === 'heart') {
   makeNebula(GALAXY.HEART);
   to.set(nebulaPositions); colorTo.set(nebulaColors); from.set(nebulaPositions); colorFrom.set(nebulaColors);
   uniforms.uStyleFrom.value.set(1, 1, 0); uniforms.uStyleTo.value.set(1, 1, 0); uniforms.uGalaxyReveal.value = 1;
@@ -699,7 +723,7 @@ export async function startScene(sources, report) {
   if (!woman.boundingBox) woman.computeBoundingBox();
   project(woman.boundingBox, portrait.group.matrixWorld);
   if (isGalaxyView()) return boxes;
-  const object = isCoupleView() ? maleUmbrella : shapes[currentChapter().shape];
+  const object = isEmbraceView() ? embraceHim : isCoupleView() ? maleUmbrella : shapes[currentChapter().shape];
   if (!object.bounds) object.bounds = new T.Box3().setFromBufferAttribute(new T.BufferAttribute(object.positions, 3));
   project(object.bounds, root.matrixWorld);
   return boxes;
@@ -728,8 +752,10 @@ export async function startScene(sources, report) {
 
   const galaxyVisible = isGalaxyView();
   const couple = isCoupleView();
+  const embrace = isEmbraceView();
+  const intimate = couple || embrace;
   const finale = isFinaleView();
-  if (!transitioning && !userOrbit && !galaxyVisible && !couple) {
+  if (!transitioning && !userOrbit && !galaxyVisible && !intimate) {
    turn += dt;
    const idle = T.MathUtils.smoothstep(turn, 0, 1.4);
    const sIdx = currentChapter().shape;
@@ -770,7 +796,7 @@ export async function startScene(sources, report) {
   portrait.update(now, dt, camera, framingRatio);
   uniforms.uPortraitFrame.value.copy(portrait.group.matrixWorld);
 
-  if (!couple && !finale) {
+  if (!intimate && !finale) {
    headFocus.value.set(0.08, 1.95, 0.13).applyMatrix4(portrait.group.matrixWorld).project(camera);
    headFocus.value.z = 0.82 * camera.projectionMatrix.elements[5] / Math.max(1, camera.position.distanceTo(controls.target));
   } else headFocus.value.z = 0;
@@ -779,15 +805,17 @@ export async function startScene(sources, report) {
   uniforms.uGalaxyReveal.value = galaxyVisible ? (transitionStart < 0 ? 1 : reveal) : 0;
   galaxyDust.update(now, dt, uniforms.uGalaxyReveal.value);
 
-  maleAuraOpacity = T.MathUtils.damp(maleAuraOpacity, couple ? (innerWidth <= 600 ? 0.72 : 0.88) : 0, 3, dt);
+  maleAuraOpacity = T.MathUtils.damp(maleAuraOpacity, intimate ? (innerWidth <= 600 ? 0.72 : 0.88) : 0, 3, dt);
+  maleAuraGroup.position.x = T.MathUtils.damp(maleAuraGroup.position.x, embrace ? -0.96 : -0.28, 3, dt);
   maleAura.setOpacity(maleAuraOpacity);
   maleAuraGroup.quaternion.copy(camera.quaternion);
   maleAura.update(now, framingRatio);
-  coupleDust.update(now, dt, couple && !transitioning, framingRatio);
+  coupleDust.update(now, dt, intimate && !transitioning, framingRatio);
 
   stage.update(now, dt, {
    showFloor: !galaxyVisible && !finale,
    isCouple: couple && !transitioning,
+   isEmbrace: embrace && !transitioning,
    framingRatio,
   });
 

@@ -19,7 +19,8 @@ const messages=[
  ['May kindness follow','every step you take.'],
  ['A little joy for Qiu,','a little magic too.'],
  ['May every tomorrow','bring a new delight.'],
- ['May love shelter','your every day.']
+ ['May love shelter','your every day.'],
+ ['Held close tonight,','forever in your arms.']
 ];
 
 export function createParticleWishes(){
