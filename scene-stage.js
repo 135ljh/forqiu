@@ -240,8 +240,10 @@ export function createWinterStage(scene, renderer, mobile) {
 
  // ---------------------------------------------------------
  // 4. Chapter 07 Umbrella Canopy Starlight Rain Cascade
+ // Calibrated to exact measured umbrella-v5.qp world coords:
+ // centerX = -0.894, rimRadius = 1.89, peakY = 4.01, eavesY = 3.24
  // ---------------------------------------------------------
- const rainCount = mobile ? 260 : 480;
+ const rainCount = mobile ? 300 : 540;
  const rainSeed = new Float32Array(rainCount * 4);
  for (let i = 0; i < rainCount; i++) {
   rainSeed.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4);
@@ -264,41 +266,52 @@ export function createWinterStage(scene, renderer, mobile) {
    uniform float uTime, uOpacity, uPixel;
    varying vec3 vColor;
    varying float vAlpha, vStreak;
+   float domeY(float rn) { return 4.01 - 0.77 * pow(clamp(rn, 0.0, 1.0), 1.85); }
+   float domeZ(float rn) { return 0.10 + 0.24 * sqrt(max(0.0, 1.0 - rn * rn)); }
    void main() {
-    // Umbrella dome center is around (-0.90, 2.48, 0.14), radius ~1.88 in couple composition
-    float cycle = fract(aSeed.x + uTime * (0.20 + aSeed.y * 0.12));
-    float angle = aSeed.z * 6.283185;
-    float spread = 0.18 + sqrt(aSeed.w) * 0.82;
+    float cx = -0.894;
+    float rimR = 1.89;
+    float cycle = fract(aSeed.x + uTime * (0.21 + aSeed.y * 0.11));
+    // Concentrate droplets along left & right umbrella slopes/eaves so they form
+    // a visible protective curtain outside both figures instead of cutting across faces.
+    float side = aSeed.z < 0.5 ? -1.0 : 1.0;
+    float localZ = (fract(aSeed.z * 2.0) - 0.5) * 1.15; // -0.575..+0.575 rad around left/right eaves
+    float dirX = side * cos(localZ);
+    float dirZ = sin(localZ) * 0.42;
+    float landRn = 0.18 + sqrt(aSeed.w) * 0.78;
     vec3 p;
     float glow = 1.0;
     vStreak = 0.0;
-    if (cycle < 0.34) {
-     // Gently falling starlight snow approaching the curved umbrella dome
-     float u = cycle / 0.34;
-     float r = spread * 1.72;
-     float domeY = 2.66 - 0.54 * (r / 1.85) * (r / 1.85);
-     p = vec3(-0.90 + cos(angle) * r, mix(domeY + 2.5, domeY, u), 0.14 + sin(angle) * r * 0.52);
-     glow = smoothstep(0.0, 0.25, u) * 0.72;
-    } else if (cycle < 0.62) {
-     // Sliding along the 3D domed umbrella ribs & gleaming at impact!
-     float u = (cycle - 0.34) / 0.28;
-     float r = mix(spread * 1.72, 1.86, u * u);
-     float domeY = 2.66 - 0.56 * (r / 1.86) * (r / 1.86);
-     p = vec3(-0.90 + cos(angle) * r, domeY + 0.02, 0.14 + sin(angle) * r * 0.52);
-     glow = 1.0 + 0.55 * sin(u * 3.14159);
+    if (cycle < 0.26) {
+     // Gently falling starlight snow descending onto the exact upper umbrella dome
+     float u = cycle / 0.26;
+     float r = landRn * rimR;
+     float targetY = domeY(landRn);
+     p = vec3(cx + dirX * r, mix(targetY + 2.1, targetY + 0.01, u), domeZ(landRn) + dirZ * r * 0.55);
+     glow = smoothstep(0.0, 0.25, u) * 0.75;
+    } else if (cycle < 0.58) {
+     // Sliding smoothly down the curved 3D umbrella canopy ribs to the exact eaves (rn = 1.0, y = 3.24)
+     float u = (cycle - 0.26) / 0.32;
+     float rn = mix(landRn, 1.0, u * u);
+     float r = rn * rimR;
+     p = vec3(cx + dirX * r, domeY(rn) + 0.015, domeZ(rn) + dirZ * r * 0.55);
+     glow = 0.92 + 0.65 * smoothstep(0.65, 1.0, u);
+     vStreak = 0.25 * u;
     } else {
-     // Cascading off the umbrella rim like a shimmering golden rain curtain around the couple
-     float u = (cycle - 0.62) / 0.38;
-     float r = 1.86 + u * 0.26 + sin(u * 6.0 + aSeed.z * 10.0) * 0.04;
-     float y = 2.10 - u * u * 4.95;
-     p = vec3(-0.90 + cos(angle) * r, y, 0.14 + sin(angle) * r * 0.52);
-     glow = (1.0 - smoothstep(0.75, 1.0, u)) * 0.92;
+     // Cascading off the left & right umbrella eaves like a luminous golden curtain framing the couple
+     float u = (cycle - 0.58) / 0.42;
+     float outward = rimR + 0.04 + u * 0.24;
+     float y = 3.24 - (0.35 * u + 5.75 * u * u);
+     p = vec3(cx + dirX * outward, y, 0.10 + dirZ * outward * 0.55);
+     glow = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.76, 1.0, u)) * 0.96;
      vStreak = 1.0;
     }
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    vAlpha = uOpacity * glow * (0.55 + 0.45 * aSeed.y);
-    vColor = mix(vec3(1.0, 0.84, 0.58), vec3(1.0, 0.96, 0.86), aSeed.y);
-    gl_PointSize = clamp((2.6 + aSeed.y * 2.8) * uPixel * (11.0 / -mv.z), 1.4, 13.0);
+    // Keep sheltered area under the canopy clean if angle ever grazes near center
+    float eavesMask = smoothstep(0.62, 0.88, abs(dirX));
+    vAlpha = uOpacity * glow * (0.55 + 0.45 * aSeed.y) * mix(1.0, eavesMask, step(0.58, cycle));
+    vColor = mix(vec3(1.0, 0.83, 0.56), vec3(1.0, 0.96, 0.86), aSeed.y);
+    gl_PointSize = clamp((2.4 + aSeed.y * 2.8 + vStreak * 2.2) * uPixel * (11.5 / -mv.z), 1.4, 15.0);
     gl_Position = projectionMatrix * mv;
    }`,
   fragmentShader: `
@@ -306,10 +319,11 @@ export function createWinterStage(scene, renderer, mobile) {
    varying float vAlpha, vStreak;
    void main() {
     vec2 uv = (gl_PointCoord - 0.5) * 2.0;
-    uv.x *= mix(1.0, 1.85, vStreak);
+    // Sleek vertical starlight teardrop streak when cascading off the umbrella eaves
+    uv.x *= mix(1.0, 2.8, vStreak);
     float d2 = dot(uv, uv);
     if (d2 > 1.0) discard;
-    float core = exp(-d2 * 10.0) + exp(-d2 * 3.5) * 0.35;
+    float core = exp(-d2 * 11.0) + exp(-d2 * 3.4) * 0.36;
     gl_FragColor = vec4(vColor, vAlpha * core);
    }`
  });
