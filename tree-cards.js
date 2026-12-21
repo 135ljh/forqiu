@@ -93,42 +93,44 @@ export function createTreeCards(root, renderer, onOpenChange) {
      vec2 d = min(uv, 1.0 - uv);
      float edge = min(d.x, d.y);
 
-     // Sample miniature handwritten note & blend into translucent smoked champagne-amber glass
-     // so ornaments melt harmoniously into the golden particle tree without stark bright blocks!
+     // Sample miniature handwritten note & blend into luminous champagne-amber keepsake charm
+     // Harmonious with the golden particle tree yet clearly noticeable as hanging letters on phones!
      vec2 innerUv = clamp((uv - 0.095) / 0.81, 0.0, 1.0);
      vec3 src = texture2D(uTex, innerUv).rgb;
      float lum = dot(src, vec3(0.299, 0.587, 0.114));
-     float ink = smoothstep(0.74, 0.34, lum);
-     // Rest state: delicate translucent smoked-amber parchment; Hover: warm illuminated letter
-     vec3 parchment = mix(vec3(0.22, 0.135, 0.075), vec3(0.64, 0.46, 0.27), uHover * 0.85);
-     vec3 inkCol = mix(vec3(0.06, 0.03, 0.025), vec3(0.14, 0.07, 0.045), uHover);
-     vec3 paper = mix(parchment, inkCol, ink * 0.72);
+     float ink = smoothstep(0.75, 0.34, lum);
+     float pulse = 0.5 + 0.5 * sin(uTime * 2.2 + uSeed * 3.1);
+     float lift = uHover * 0.85 + (1.0 - uOpened) * pulse * 0.14;
+     vec3 parchment = mix(vec3(0.32, 0.21, 0.12), vec3(0.74, 0.56, 0.34), lift);
+     vec3 inkCol = mix(vec3(0.08, 0.04, 0.03), vec3(0.16, 0.08, 0.05), uHover);
+     vec3 paper = mix(parchment, inkCol, ink * 0.76);
 
-     // Gentle golden inner sheen
-     float centerGlow = exp(-dot(uv - 0.5, uv - 0.5) * 3.0);
-     paper += vec3(0.20, 0.12, 0.05) * centerGlow * (0.35 + 0.55 * uHover);
+     // Soft warm lantern glow from card center
+     float centerGlow = exp(-dot(uv - 0.5, uv - 0.5) * 2.6);
+     paper += vec3(0.28, 0.18, 0.08) * centerGlow * (0.42 + 0.55 * lift);
 
-     // Delicate double filigree gold-leaf frame + 4 micro corner star studs + top gem
-     float outerRim = smoothstep(0.052, 0.014, edge);
-     float innerRule = exp(-pow((edge - 0.092) / 0.0085, 2.0));
-     vec2 cd = abs(uv - 0.5) - vec2(0.408, 0.408);
-     float cornerStar = exp(-dot(cd, cd) * 300.0);
-     float topGem = exp(-dot(uv - vec2(0.5, 0.955), uv - vec2(0.5, 0.955)) * 260.0);
+     // Crisp double filigree gold-leaf border + 4 corner star studs + top clasp gem + tiny wax-seal heart dot
+     float outerRim = smoothstep(0.062, 0.015, edge);
+     float innerRule = exp(-pow((edge - 0.10) / 0.0095, 2.0));
+     vec2 cd = abs(uv - 0.5) - vec2(0.402, 0.402);
+     float cornerStar = exp(-dot(cd, cd) * 260.0);
+     float topGem = exp(-dot(uv - vec2(0.5, 0.95), uv - vec2(0.5, 0.95)) * 220.0);
+     float sealDot = exp(-dot(uv - vec2(0.5, 0.13), uv - vec2(0.5, 0.13)) * 320.0);
 
-     float shimmer = 0.74 + 0.26 * sin(uTime * 2.0 + uSeed * 4.0 + uv.x * 5.0 + uv.y * 4.0);
-     vec3 goldFrame = mix(vec3(0.78, 0.55, 0.28), vec3(1.0, 0.90, 0.68), shimmer * 0.45 + uHover * 0.55);
-     if (uOpened > 0.5) goldFrame = mix(goldFrame, vec3(0.98, 0.74, 0.68), 0.30);
+     float shimmer = 0.72 + 0.28 * sin(uTime * 2.1 + uSeed * 4.0 + uv.x * 5.0 + uv.y * 4.0);
+     vec3 goldFrame = mix(vec3(0.88, 0.65, 0.35), vec3(1.0, 0.94, 0.74), shimmer * 0.50 + uHover * 0.50);
+     if (uOpened > 0.5) goldFrame = mix(goldFrame, vec3(0.98, 0.76, 0.70), 0.32);
 
      vec3 col = paper;
-     col = mix(col, goldFrame * (0.94 + uHover * 0.58), clamp(outerRim * 0.88 + innerRule * 0.72, 0.0, 1.0));
-     col += vec3(1.0, 0.90, 0.68) * (cornerStar * 0.78 + topGem * 1.05) * (0.78 + 0.62 * uHover);
+     col = mix(col, goldFrame * (1.06 + uHover * 0.55), clamp(outerRim * 0.92 + innerRule * 0.78, 0.0, 1.0));
+     col += vec3(1.0, 0.92, 0.72) * (cornerStar * 0.88 + topGem * 1.25) * (0.85 + 0.55 * uHover);
+     col = mix(col, vec3(0.96, 0.52, 0.48), sealDot * 0.55 * (1.0 - uOpened * 0.5));
 
      vec2 rc = max(abs(uv - 0.5) - vec2(0.465, 0.465), 0.0);
      if (length(rc) > 0.035) discard;
 
-     // Translucent interior lets golden tree particles breathe through; crisp glowing frame outlines each charm
-     float baseAlpha = mix(0.46, 0.88, uHover);
-     float alpha = clamp(baseAlpha + outerRim * 0.44 + innerRule * 0.26 + cornerStar * 0.30, 0.0, 0.96) * uOpacity;
+     float baseAlpha = mix(0.60, 0.92, uHover);
+     float alpha = clamp(baseAlpha + outerRim * 0.38 + innerRule * 0.24 + cornerStar * 0.28, 0.0, 0.97) * uOpacity;
      gl_FragColor = vec4(col, alpha);
     }`
   });
@@ -299,24 +301,85 @@ export function createTreeCards(root, renderer, onOpenChange) {
   else if (e.code === 'ArrowLeft') { e.preventDefault(); showCard(activeIndex - 1); }
  });
 
- const raycaster = new T.Raycaster();
- const pointer = new T.Vector2();
+ const projPos = new T.Vector3();
 
- function pick(clientX, clientY, camera, canvas) {
+ // Exact screen-space projected picking (automatically matches mobile camera.setViewOffset!)
+ // Guarantees generous fingertip tap accuracy on phones without ever missing into a chapter skip.
+ function pick(clientX, clientY, camera, canvas, generous = false) {
   if (visibleOpacity < 0.35 || isOpen) return -1;
+  group.updateMatrixWorld(true);
   const rect = canvas.getBoundingClientRect();
-  pointer.set(((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1, -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1);
-  raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(hitMeshes, false);
-  return hits.length ? hits[0].object.userData.cardIndex : -1;
+  const small = innerWidth <= 600;
+  // On tap inside/around the tree, allow a generous fingertip hit radius (46px mobile / 34px desktop)
+  const maxDist = generous ? (small ? 56 : 38) : (small ? 36 : 26);
+  let bestIdx = -1;
+  let bestScore = Infinity;
+
+  for (let i = 0; i < items.length; i++) {
+   items[i].mesh.getWorldPosition(projPos);
+   projPos.project(camera);
+   if (projPos.z < -1 || projPos.z > 1) continue;
+   const sx = rect.left + (projPos.x * 0.5 + 0.5) * rect.width;
+   const sy = rect.top + (-projPos.y * 0.5 + 0.5) * rect.height;
+   const dist = Math.hypot(clientX - sx, clientY - sy);
+   if (dist <= maxDist) {
+    // Prefer closest in pixels, with slight tie-break toward front-facing cards
+    const score = dist + projPos.z * 6;
+    if (score < bestScore) {
+     bestScore = score;
+     bestIdx = i;
+    }
+   }
+  }
+  return bestIdx;
+ }
+
+ // Also detect if a mobile tap landed anywhere on the Christmas tree body,
+ // so tapping the tree opens the nearest hanging letter instead of accidentally jumping to Chapter 2!
+ function pickTreeNearest(clientX, clientY, camera, canvas) {
+  if (visibleOpacity < 0.35 || isOpen) return -1;
+  group.updateMatrixWorld(true);
+  const rect = canvas.getBoundingClientRect();
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const pts = [];
+  for (let i = 0; i < items.length; i++) {
+   items[i].mesh.getWorldPosition(projPos);
+   projPos.project(camera);
+   const sx = rect.left + (projPos.x * 0.5 + 0.5) * rect.width;
+   const sy = rect.top + (-projPos.y * 0.5 + 0.5) * rect.height;
+   minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
+   minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
+   pts.push({ i, sx, sy, z: projPos.z });
+  }
+  const pad = innerWidth <= 600 ? 34 : 24;
+  if (clientX < minX - pad || clientX > maxX + pad || clientY < minY - pad || clientY > maxY + pad) return -1;
+  let best = -1, bestDist = Infinity;
+  for (const p of pts) {
+   const d = Math.hypot(clientX - p.sx, clientY - p.sy);
+   if (d < bestDist) { bestDist = d; best = p.i; }
+  }
+  return best;
  }
 
  return {
   get isOpen() { return isOpen; },
   open,
   close,
+  getProjectedCards(camera, canvas) {
+   group.updateMatrixWorld(true);
+   const rect = canvas.getBoundingClientRect();
+   return items.map((it, i) => {
+    it.mesh.getWorldPosition(projPos);
+    projPos.project(camera);
+    return {
+     index: i,
+     x: rect.left + (projPos.x * 0.5 + 0.5) * rect.width,
+     y: rect.top + (-projPos.y * 0.5 + 0.5) * rect.height,
+    };
+   });
+  },
   handleMove(clientX, clientY, camera, canvas) {
-   const idx = pick(clientX, clientY, camera, canvas);
+   const idx = pick(clientX, clientY, camera, canvas, false);
    hoveredIndex = idx;
    canvas.style.cursor = idx >= 0 ? 'pointer' : '';
    if (hoverTip) {
@@ -332,7 +395,8 @@ export function createTreeCards(root, renderer, onOpenChange) {
    }
   },
   handleTap(clientX, clientY, camera, canvas) {
-   const idx = pick(clientX, clientY, camera, canvas);
+   let idx = pick(clientX, clientY, camera, canvas, true);
+   if (idx < 0) idx = pickTreeNearest(clientX, clientY, camera, canvas);
    if (idx >= 0) {
     open(idx);
     return true;
@@ -346,7 +410,8 @@ export function createTreeCards(root, renderer, onOpenChange) {
    if (!active && hoverTip) hoverTip.hidden = true;
    if (!group.visible) return;
 
-   threadMat.opacity = 0.48 * visibleOpacity;
+   const mobileBoost = innerWidth <= 600 ? 1.38 : 1.08;
+   threadMat.opacity = 0.50 * visibleOpacity;
    claspUniforms.uTime.value = time;
    claspUniforms.uOpacity.value = visibleOpacity;
    claspUniforms.uPixel.value = renderer.getPixelRatio() * framingRatio;
@@ -358,10 +423,9 @@ export function createTreeCards(root, renderer, onOpenChange) {
     it.uniforms.uTime.value = time;
     it.uniforms.uOpacity.value = visibleOpacity;
     it.uniforms.uHover.value = it.hover;
-    // Gentle breeze pendulum sway
     it.swing.rotation.z = Math.sin(time * (0.95 + (i % 3) * 0.18) + it.seed) * 0.055;
     it.swing.rotation.x = Math.cos(time * 0.72 + it.seed) * 0.035;
-    const s = (0.76 + 0.24 * visibleOpacity) * (1 + it.hover * 0.24);
+    const s = (0.76 + 0.24 * visibleOpacity) * mobileBoost * (1 + it.hover * 0.24);
     it.swing.scale.setScalar(s);
    }
   },

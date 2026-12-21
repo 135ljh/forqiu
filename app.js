@@ -622,7 +622,8 @@ export async function startScene(sources, report) {
  renderer.domElement.addEventListener('pointerdown', e => { if (treeCards.isOpen) return; down = [e.clientX, e.clientY]; moved = false; stage.spawnPointerSpark(e.clientX, e.clientY, camera, renderer.domElement, 4); });
  renderer.domElement.addEventListener('pointermove', e => {
   if (treeCards.isOpen) return;
-  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) moved = true;
+  const jitter = e.pointerType === 'touch' ? 14 : 6;
+  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > jitter) moved = true;
   if (!down) treeCards.handleMove(e.clientX, e.clientY, camera, renderer.domElement);
   const now = performance.now();
   if (now - lastSparkTime > 32) {
