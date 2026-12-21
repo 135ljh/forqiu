@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08060c">
-<title>Merry Christmas, Qiu</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23eabc79' d='M16 0Q17 15 32 16Q17 17 16 32Q15 17 0 16Q15 15 16 0'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=winter-light-6">
+<title>Merry Christmas, Qiu</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23eabc79' d='M16 0Q17 15 32 16Q17 17 16 32Q15 17 0 16Q15 15 16 0'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=winter-light-7">
 <!-- startup:start -->
 <link rel="preload" as="fetch" crossorigin href="./dist/story-1ee622149a6a.bin" media="(min-width:601px)">
 <link rel="preload" as="fetch" crossorigin href="./dist/story-a6b6dca2638d.bin" media="(max-width:600px)">
-<link rel="modulepreload" href="./dist/bootstrap-XFLR62LZ.js">
-<link rel="modulepreload" href="./dist/app-4V5ZIRVQ.js">
+<link rel="modulepreload" href="./dist/bootstrap-WMGAQPWN.js">
+<link rel="modulepreload" href="./dist/app-BVE5747C.js">
 <link rel="modulepreload" href="./dist/chunk-XP2VI2PJ.js">
 <style>#loading{isolation:isolate;pointer-events:auto;background:radial-gradient(ellipse 65% 50% at 50% 42%,#30192380,transparent),#09070e;gap:0;transition:opacity .48s;overflow:hidden;color:#ffdfb1}
 #loading.ready{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s,visibility 0s .45s}
@@ -43,7 +43,32 @@
 <audio id="bgm" src="./assets/mistletoe-lite.mp3" preload="none" playsinline webkit-playsinline loop></audio>
 <button id="music-toggle" type="button" aria-label="播放背景音乐" aria-pressed="false" title="Mistletoe · Justin Bieber" lang="zh-CN"><span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="music-label">开启音乐</span></button>
 <aside id="music-invite" aria-label="背景音乐" lang="zh-CN" hidden><span>轻触页面，让旋律响起<small lang="en">Mistletoe · Justin Bieber</small></span><button id="music-enable" type="button">开启音乐</button></aside>
-<footer><div class="caption"><div id="chapter-rail" aria-label="故事章节"></div><div class="caption-row"><span id="number">01 / 09</span><span id="form">The Wishing Tree</span></div><p id="story-line" class="visible" lang="zh-CN">雪落平安夜，第一束星光为你而亮</p></div><div class="footer-controls"><button id="interact" type="button" lang="zh-CN" disabled><span class="button-star" aria-hidden="true">✧</span><span id="action">轻触，邂逅下一幕</span></button><button id="scatter-toggle" type="button" lang="zh-CN" aria-pressed="false"><span aria-hidden="true">✦</span><span id="scatter-label">散开星海</span></button></div><span class="orbit-hint" lang="zh-CN">轻触进入下一幕 · 拖动旋转3D视角</span></footer>
+<footer><div class="caption"><div id="chapter-rail" aria-label="故事章节"></div><div class="caption-row"><span id="number">01 / 09</span><span id="form">The Wishing Tree</span></div><p id="story-line" class="visible" lang="zh-CN">雪落平安夜，第一束星光为你而亮</p></div><div class="footer-controls"><button id="interact" type="button" lang="zh-CN" disabled><span class="button-star" aria-hidden="true">✧</span><span id="action">轻触，邂逅下一幕</span></button><button id="tree-cards-badge" type="button" lang="zh-CN" hidden><span aria-hidden="true">✉</span><span id="tree-cards-count">树上的 11 封手写信</span></button><button id="scatter-toggle" type="button" lang="zh-CN" aria-pressed="false"><span aria-hidden="true">✦</span><span id="scatter-label">散开星海</span></button></div><span class="orbit-hint" lang="zh-CN">点击树上卡片看信 · 拖动旋转3D视角</span></footer>
+<div id="card-hover-tip" role="tooltip" hidden></div>
+<div id="card-modal" role="dialog" aria-modal="true" aria-labelledby="card-modal-title" hidden>
+ <div class="card-modal-shell">
+  <button id="card-prev" class="card-nav" type="button" aria-label="上一封手写信">‹</button>
+  <figure id="card-modal-frame" class="ornate-frame">
+   <button id="card-close" type="button" aria-label="关闭贺卡">✕</button>
+   <span class="frame-corner tl" aria-hidden="true"><svg viewBox="0 0 44 44"><path d="M3 41V9C3 5.7 5.7 3 9 3H41M8 34V12C8 9.8 9.8 8 12 8H34M13 13C18 13 21 10 21 6M13 13C13 18 10 21 6 21" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><path d="M13.5 9.5L14.6 12.4L17.5 13.5L14.6 14.6L13.5 17.5L12.4 14.6L9.5 13.5L12.4 12.4Z" fill="currentColor"/></svg></span>
+   <span class="frame-corner tr" aria-hidden="true"><svg viewBox="0 0 44 44"><path d="M3 41V9C3 5.7 5.7 3 9 3H41M8 34V12C8 9.8 9.8 8 12 8H34M13 13C18 13 21 10 21 6M13 13C13 18 10 21 6 21" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><path d="M13.5 9.5L14.6 12.4L17.5 13.5L14.6 14.6L13.5 17.5L12.4 14.6L9.5 13.5L12.4 12.4Z" fill="currentColor"/></svg></span>
+   <span class="frame-corner bl" aria-hidden="true"><svg viewBox="0 0 44 44"><path d="M3 41V9C3 5.7 5.7 3 9 3H41M8 34V12C8 9.8 9.8 8 12 8H34M13 13C18 13 21 10 21 6M13 13C13 18 10 21 6 21" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><path d="M13.5 9.5L14.6 12.4L17.5 13.5L14.6 14.6L13.5 17.5L12.4 14.6L9.5 13.5L12.4 12.4Z" fill="currentColor"/></svg></span>
+   <span class="frame-corner br" aria-hidden="true"><svg viewBox="0 0 44 44"><path d="M3 41V9C3 5.7 5.7 3 9 3H41M8 34V12C8 9.8 9.8 8 12 8H34M13 13C18 13 21 10 21 6M13 13C13 18 10 21 6 21" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><path d="M13.5 9.5L14.6 12.4L17.5 13.5L14.6 14.6L13.5 17.5L12.4 14.6L9.5 13.5L12.4 12.4Z" fill="currentColor"/></svg></span>
+   <div class="frame-crest"><span aria-hidden="true">✦</span><span id="card-modal-index">LETTER 01 / 11</span><span aria-hidden="true">✦</span></div>
+   <div class="frame-mat">
+    <div id="card-modal-paper" class="paper-window">
+     <img id="card-modal-img" alt="手写圣诞贺卡" decoding="async">
+    </div>
+   </div>
+   <figcaption class="frame-caption" lang="zh-CN">
+    <strong id="card-modal-title">期待有你的冬天</strong>
+    <span id="card-modal-sub">2026.12.19 · 冬日寄语</span>
+    <div id="card-modal-dots" aria-label="切换手写信"></div>
+   </figcaption>
+  </figure>
+  <button id="card-next" class="card-nav" type="button" aria-label="下一封手写信">›</button>
+ </div>
+</div>
 <div id="loading" lang="zh-CN">
  <svg aria-hidden="true" viewBox="0 0 160 166">
   <defs>
@@ -86,4 +111,4 @@ window.openingWatch=setTimeout(function(){
 },16000);
 </script>
 <div id="error" role="alert" hidden></div>
-<!-- app-entry:start --><script type="module" src="./dist/bootstrap-XFLR62LZ.js"></script><!-- app-entry:end --></body></html>
+<!-- app-entry:start --><script type="module" src="./dist/bootstrap-WMGAQPWN.js"></script><!-- app-entry:end --></body></html>

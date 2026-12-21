@@ -13,6 +13,7 @@ import { BUTTERFLY_START, sampleButterflyFlight, charmMotionGLSL } from './charm
 import { createPortraitSparkles } from './portrait-sparkles.js?v=full-sky-1';
 import { createCoupleStardust } from './ending-atmosphere.js?v=full-sky-1';
 import { createWinterStage } from './scene-stage.js';
+import { createTreeCards } from './tree-cards.js';
 import { CHAPTERS } from './story-chapters.js';
 import { getAmbient } from './ambient.js';
 import { deerSurface } from './story-data.js';
@@ -84,6 +85,7 @@ export async function startScene(sources, report) {
  const root = new T.Group();
  scene.add(root);
  const stage = createWinterStage(scene, renderer, mobile);
+ const treeCards = createTreeCards(root, renderer, open => { controls.enabled = !open; });
  const portrait = createPortrait(scene, renderer, sources.portrait, sources.embraceHer);
  sources = null;
  report(98);
@@ -604,6 +606,7 @@ export async function startScene(sources, report) {
  advanceButton.addEventListener('click', advance);
  scatterButton.addEventListener('click', toggleScatter);
  window.addEventListener('keydown', e => {
+  if (treeCards.isOpen) return;
   if (e.target !== document.body) return;
   if (e.code === 'KeyP') {
    if (isIntimateView() || isFinaleView()) advance();
@@ -616,9 +619,11 @@ export async function startScene(sources, report) {
  });
 
  let down = null, moved = false, lastSparkTime = 0;
- renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; moved = false; stage.spawnPointerSpark(e.clientX, e.clientY, camera, renderer.domElement, 4); });
+ renderer.domElement.addEventListener('pointerdown', e => { if (treeCards.isOpen) return; down = [e.clientX, e.clientY]; moved = false; stage.spawnPointerSpark(e.clientX, e.clientY, camera, renderer.domElement, 4); });
  renderer.domElement.addEventListener('pointermove', e => {
+  if (treeCards.isOpen) return;
   if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) moved = true;
+  if (!down) treeCards.handleMove(e.clientX, e.clientY, camera, renderer.domElement);
   const now = performance.now();
   if (now - lastSparkTime > 32) {
    lastSparkTime = now;
@@ -626,8 +631,10 @@ export async function startScene(sources, report) {
   }
  });
  renderer.domElement.addEventListener('pointerup', e => {
-  if (down && !moved) {
-   if (isIntimateView() || isFinaleView()) advance();
+  if (down && !moved && !treeCards.isOpen) {
+   if (treeCards.handleTap(e.clientX, e.clientY, camera, renderer.domElement)) {
+    stage.spawnPointerSpark(e.clientX, e.clientY, camera, renderer.domElement, 14);
+   } else if (isIntimateView() || isFinaleView()) advance();
    else if (portrait.hitTest(e.clientX, e.clientY, camera, renderer.domElement)) {
     portrait.celebrate();
     wishes.next();
@@ -818,6 +825,7 @@ export async function startScene(sources, report) {
    isEmbrace: embrace && !transitioning,
    framingRatio,
   });
+  treeCards.update(now, dt, currentChapter().id === 'tree' && !scattered && !transitioning, framingRatio);
 
   snow.update(now);
   sky.visible = innerWidth > 600;
