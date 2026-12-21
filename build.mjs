@@ -24,8 +24,24 @@ for(const mobile of [false,true]){
  editions.push({url,mobile,files});
  console.log(url,pack.length);
 }
+// Pack all 11 handwritten card thumbnails (57 KB) and full WebP letters (899 KB)
+// into two single-connection streaming bundles for instant mobile loading on GitHub Pages.
+const cardPacks={};
+for(const [kind,prefix] of [['thumbs','thumb-'],['full','card-']]){
+ const parts=[],sizes=[];
+ for(let i=1;i<=11;i++){
+  const f=await readFile(path.join(root,'assets/cards',`${prefix}${String(i).padStart(2,'0')}.webp`));
+  parts.push(f);sizes.push(f.length);
+ }
+ const pack=Buffer.concat(parts);
+ const hash=createHash('sha256').update(pack).digest('hex').slice(0,12);
+ const url=`./dist/cards-${kind}-${hash}.bin`;
+ await writeFile(path.join(root,url),pack);
+ cardPacks[kind]={url,total:pack.length,sizes};
+ console.log(url,pack.length);
+}
 const result=await esbuild.build({
- loader:{'.qp':'binary'},define:{STORY_PACKS:JSON.stringify(editions)},
+ loader:{'.qp':'binary'},define:{STORY_PACKS:JSON.stringify(editions),CARD_PACKS:JSON.stringify(cardPacks)},
  entryPoints:[path.join(root,'bootstrap.js')],outdir:path.join(root,'dist'),bundle:true,
  splitting:true,format:'esm',target:['es2020'],minify:true,metafile:true,
  entryNames:'[name]-[hash]',chunkNames:'[name]-[hash]',legalComments:'linked',
@@ -47,7 +63,7 @@ const preloads=[
 html=html.replace(/<!-- startup:start -->[\s\S]*?<!-- startup:end -->\s*/,'');
 const loading=await readFile(path.join(root,'loading.css'),'utf8');
 html=html.replace('</head>',`<!-- startup:start -->\n${preloads.join('\n')}\n<style>${loading}</style>\n<!-- startup:end -->\n</head>`);
-html=html.replace(/style\.css\?v=[^"']+/,'style.css?v=winter-light-7');
+html=html.replace(/style\.css\?v=[^"']+/,'style.css?v=winter-light-8');
 html=html.replace('preload="auto"','preload="none"').replace('src="./assets/mistletoe.mp3"','src="./assets/mistletoe-lite.mp3"');
 html=html.replace('<button id="interact" type="button">','<button id="interact" type="button" disabled>');
 await writeFile(path.join(root,'index.html'),html);

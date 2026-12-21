@@ -130,9 +130,11 @@ body[data-ending="finale"]::before{opacity:1;transition:opacity 1.35s .25s}
 .paper-window{position:relative;overflow:hidden;border-radius:3px;max-height:min(64vh,590px);background:#f6ecda;box-shadow:inset 0 0 0 1px #b6894d55,0 1px 6px #40291426}
 .ornate-frame.is-tall .paper-window{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#c89a5c #f2e6cf}
 .paper-window::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 18px #6e4e2a38,inset 0 0 0 1px #d6b17a66;border-radius:3px}
-#card-modal-img{display:block;width:100%;height:auto;max-height:min(64vh,590px);object-fit:contain;opacity:0;transition:opacity .32s ease}
+#card-modal-img{display:block;width:100%;height:auto;min-height:240px;max-height:min(64vh,590px);object-fit:contain;opacity:1;transition:filter .26s ease}
+#card-modal-img.preview{filter:blur(.6px)}
 .ornate-frame.is-tall #card-modal-img{max-height:none}
-#card-modal-img.loaded{opacity:1}
+#card-loading-pill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;padding:5px 12px;border-radius:20px;border:1px solid #d9b07377;background:#1a111bd9;color:#f7dfb9;font:11px/1.3 "Songti SC","Noto Serif CJK SC",SimSun,serif;letter-spacing:.06em;white-space:nowrap;backdrop-filter:blur(6px)}
+#card-loading-pill[hidden]{display:none}
 
 .frame-caption{margin-top:12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
 .frame-caption strong{font:normal 15px/1.45 "Songti SC","Noto Serif CJK SC",SimSun,Georgia,serif;letter-spacing:.08em;color:#f7e2be}

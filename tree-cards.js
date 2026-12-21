@@ -1,17 +1,17 @@
 import * as T from 'three';
 
 export const HANDWRITTEN_CARDS = [
- { id: 1, title: '期待有你的冬天', subtitle: '2026.12.19 · 冬日寄语', src: './assets/cards/card-01.jpg', thumb: './assets/cards/thumb-01.jpg', h: 0.77, angle: -0.34, tilt: -0.05 },
- { id: 2, title: '岁至立冬，围炉相拥', subtitle: '2026.12.19 · 立冬手札', src: './assets/cards/card-02.jpg', thumb: './assets/cards/thumb-02.jpg', h: 0.71, angle: 0.48, tilt: 0.06 },
- { id: 3, title: '大地藏在雪里，你藏在我心里', subtitle: '2026.12.19 · 冬雪情诗', src: './assets/cards/card-03.jpg', thumb: './assets/cards/thumb-03.jpg', h: 0.58, angle: -0.78, tilt: -0.06 },
- { id: 4, title: '忙完以后，终于可以好好想你', subtitle: '2026.12.19 · to 秋 · 佳鸿', src: './assets/cards/card-04.jpg', thumb: './assets/cards/thumb-04.jpg', h: 0.54, angle: 0.04, tilt: 0.03 },
- { id: 5, title: '见面一定要狠狠抱住你', subtitle: '12.20 · 小狗简笔画 · 李', src: './assets/cards/card-05.jpg', thumb: './assets/cards/thumb-05.jpg', h: 0.49, angle: 0.80, tilt: 0.05 },
- { id: 6, title: '压不住上扬的嘴角', subtitle: '隔着屏幕也想与你转圈', src: './assets/cards/card-06.jpg', thumb: './assets/cards/thumb-06.jpg', h: 0.36, angle: -0.46, tilt: -0.04 },
- { id: 7, title: '我喜欢你，秋 ♡', subtitle: '12.20 · 捧花小狐狸', src: './assets/cards/card-07.jpg', thumb: './assets/cards/thumb-07.jpg', h: 0.32, angle: 0.42, tilt: 0.04 },
- { id: 8, title: '圣诞快乐，我的秋', subtitle: '26年冬 · I love you · 佳鸿', src: './assets/cards/card-08.jpg', thumb: './assets/cards/thumb-08.jpg', h: 0.27, angle: -1.04, tilt: -0.07 },
- { id: 9, title: '满脑子都是你，你得负责', subtitle: '早中晚都在想你 · @秋', src: './assets/cards/card-09.jpg', thumb: './assets/cards/thumb-09.jpg', h: 0.17, angle: 0.94, tilt: 0.06 },
- { id: 10, title: '我的选择里，只有你', subtitle: '亲爱的秋 · 李佳鸿 ♡', src: './assets/cards/card-10.jpg', thumb: './assets/cards/thumb-10.jpg', h: 0.14, angle: -0.18, tilt: -0.03 },
- { id: 11, title: '爱一个人，就该始终爱一个人', subtitle: '认真且长久的偏爱', src: './assets/cards/card-11.jpg', thumb: './assets/cards/thumb-11.jpg', h: 0.10, angle: 0.34, tilt: 0.04, tall: true },
+ { id: 1, title: '期待有你的冬天', subtitle: '2026.12.19 · 冬日寄语', src: './assets/cards/card-01.webp', thumb: './assets/cards/thumb-01.webp', h: 0.77, angle: -0.34, tilt: -0.05 },
+ { id: 2, title: '岁至立冬，围炉相拥', subtitle: '2026.12.19 · 立冬手札', src: './assets/cards/card-02.webp', thumb: './assets/cards/thumb-02.webp', h: 0.71, angle: 0.48, tilt: 0.06 },
+ { id: 3, title: '大地藏在雪里，你藏在我心里', subtitle: '2026.12.19 · 冬雪情诗', src: './assets/cards/card-03.webp', thumb: './assets/cards/thumb-03.webp', h: 0.58, angle: -0.78, tilt: -0.06 },
+ { id: 4, title: '忙完以后，终于可以好好想你', subtitle: '2026.12.19 · to 秋 · 佳鸿', src: './assets/cards/card-04.webp', thumb: './assets/cards/thumb-04.webp', h: 0.54, angle: 0.04, tilt: 0.03 },
+ { id: 5, title: '见面一定要狠狠抱住你', subtitle: '12.20 · 小狗简笔画 · 李', src: './assets/cards/card-05.webp', thumb: './assets/cards/thumb-05.webp', h: 0.49, angle: 0.80, tilt: 0.05 },
+ { id: 6, title: '压不住上扬的嘴角', subtitle: '隔着屏幕也想与你转圈', src: './assets/cards/card-06.webp', thumb: './assets/cards/thumb-06.webp', h: 0.36, angle: -0.46, tilt: -0.04 },
+ { id: 7, title: '我喜欢你，秋 ♡', subtitle: '12.20 · 捧花小狐狸', src: './assets/cards/card-07.webp', thumb: './assets/cards/thumb-07.webp', h: 0.32, angle: 0.42, tilt: 0.04 },
+ { id: 8, title: '圣诞快乐，我的秋', subtitle: '26年冬 · I love you · 佳鸿', src: './assets/cards/card-08.webp', thumb: './assets/cards/thumb-08.webp', h: 0.27, angle: -1.04, tilt: -0.07 },
+ { id: 9, title: '满脑子都是你，你得负责', subtitle: '早中晚都在想你 · @秋', src: './assets/cards/card-09.webp', thumb: './assets/cards/thumb-09.webp', h: 0.17, angle: 0.94, tilt: 0.06 },
+ { id: 10, title: '我的选择里，只有你', subtitle: '亲爱的秋 · 李佳鸿 ♡', src: './assets/cards/card-10.webp', thumb: './assets/cards/thumb-10.webp', h: 0.14, angle: -0.18, tilt: -0.03 },
+ { id: 11, title: '爱一个人，就该始终爱一个人', subtitle: '认真且长久的偏爱', src: './assets/cards/card-11.webp', thumb: './assets/cards/thumb-11.webp', h: 0.10, angle: 0.34, tilt: 0.04, tall: true },
 ];
 
 // Harmonious 3D champagne-gold keepsake cards hanging along the particle Christmas tree boughs
@@ -31,6 +31,15 @@ export function createTreeCards(root, renderer, onOpenChange) {
  const claspPositions = new Float32Array(HANDWRITTEN_CARDS.length * 3);
  const claspSeeds = new Float32Array(HANDWRITTEN_CARDS.length * 2);
 
+ // Placeholder 1x1 warm parchment texture while the single 57KB thumbnail bundle unpacks
+ const placeholderTex = new T.DataTexture(new Uint8Array([240, 224, 198, 255]), 1, 1);
+ placeholderTex.colorSpace = T.SRGBColorSpace;
+ placeholderTex.needsUpdate = true;
+
+ const thumbUrls = new Array(HANDWRITTEN_CARDS.length).fill(null);
+ const fullUrls = new Array(HANDWRITTEN_CARDS.length).fill(null);
+ const directLoading = new Set();
+
  HANDWRITTEN_CARDS.forEach((card, i) => {
   const y = -2.10 + card.h * 4.42;
   const r = (1 - card.h) * 1.80 + 0.095;
@@ -39,12 +48,10 @@ export function createTreeCards(root, renderer, onOpenChange) {
 
   const anchor = new T.Group();
   anchor.position.set(x, y, z);
-  // Orient outward along the tree cone while keeping cards gracefully readable from the front
   anchor.rotation.y = card.angle * 0.72;
   anchor.rotation.z = card.tilt;
   group.add(anchor);
 
-  // Delicate golden thread hanging from branch to top of keepsake card
   const threadPts = [new T.Vector3(0, 0.15, 0), new T.Vector3(0, 0.0, 0)];
   const thread = new T.Line(new T.BufferGeometry().setFromPoints(threadPts), threadMat);
   anchor.add(thread);
@@ -56,12 +63,8 @@ export function createTreeCards(root, renderer, onOpenChange) {
   swing.position.set(0, -0.14, 0);
   anchor.add(swing);
 
-  const tex = loader.load(card.thumb);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
-
   const uniforms = {
-   uTex: { value: tex },
+   uTex: { value: placeholderTex },
    uTime: { value: 0 },
    uOpacity: { value: 1 },
    uHover: { value: 0 },
@@ -190,6 +193,7 @@ export function createTreeCards(root, renderer, onOpenChange) {
  const modalImg = document.querySelector('#card-modal-img');
  const modalFrame = document.querySelector('#card-modal-frame');
  const modalPaper = document.querySelector('#card-modal-paper');
+ const loadingPill = document.querySelector('#card-loading-pill');
  const modalIndex = document.querySelector('#card-modal-index');
  const modalTitle = document.querySelector('#card-modal-title');
  const modalSub = document.querySelector('#card-modal-sub');
@@ -206,6 +210,96 @@ export function createTreeCards(root, renderer, onOpenChange) {
  let isOpen = false;
  let visibleOpacity = 1;
  let hoveredIndex = -1;
+
+ function applyThumbTexture(idx, url) {
+  thumbUrls[idx] = url;
+  loader.load(url, tex => {
+   tex.colorSpace = T.SRGBColorSpace;
+   tex.anisotropy = 4;
+   items[idx].uniforms.uTex.value = tex;
+  });
+  if (isOpen && activeIndex === idx && !fullUrls[idx]) {
+   modalImg.src = url;
+  }
+ }
+
+ function acceptFullCard(idx, url) {
+  if (fullUrls[idx]) return;
+  fullUrls[idx] = url;
+  if (isOpen && activeIndex === idx) {
+   modalImg.src = url;
+   modalImg.classList.remove('preview');
+   if (loadingPill) loadingPill.hidden = true;
+  }
+ }
+
+ // Single-connection streaming unpacker for bundled WebP packs (thumbs 57KB, full 899KB)
+ async function streamPack(pack, onItem) {
+  const res = await fetch(pack.url);
+  if (!res.ok) throw Error('HTTP ' + res.status);
+  const bytes = new Uint8Array(pack.total);
+  let offset = 0, idx = 0, itemStart = 0;
+  function flush() {
+   while (idx < pack.sizes.length && itemStart + pack.sizes[idx] <= offset) {
+    const len = pack.sizes[idx];
+    const slice = bytes.subarray(itemStart, itemStart + len);
+    const url = URL.createObjectURL(new Blob([slice], { type: 'image/webp' }));
+    onItem(idx, url);
+    itemStart += len;
+    idx++;
+   }
+  }
+  if (res.body?.getReader) {
+   const reader = res.body.getReader();
+   while (offset < pack.total) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes.set(value, offset);
+    offset += value.length;
+    flush();
+   }
+  } else {
+   bytes.set(new Uint8Array(await res.arrayBuffer()), 0);
+   offset = pack.total;
+   flush();
+  }
+ }
+
+ async function fetchSingleFull(idx) {
+  if (fullUrls[idx] || directLoading.has(idx)) return;
+  directLoading.add(idx);
+  const src = HANDWRITTEN_CARDS[idx].src;
+  for (let attempt = 0; attempt < 2; attempt++) {
+   try {
+    const res = await fetch(src, { cache: attempt ? 'reload' : 'default' });
+    if (!res.ok) throw Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    acceptFullCard(idx, URL.createObjectURL(blob));
+    directLoading.delete(idx);
+    return;
+   } catch (e) {
+    if (attempt) console.warn('Card fetch failed', idx, e);
+   }
+  }
+  directLoading.delete(idx);
+  // Fallback directly to <img> src if fetch/blob failed
+  if (isOpen && activeIndex === idx && !fullUrls[idx]) {
+   modalImg.onload = () => { modalImg.classList.remove('preview'); if (loadingPill) loadingPill.hidden = true; };
+   modalImg.src = src;
+  }
+ }
+
+ // Load all 11 thumbnails immediately in 1 tiny 57KB request, then stream all 11 full WebP cards silently in background!
+ if (typeof CARD_PACKS !== 'undefined') {
+  streamPack(CARD_PACKS.thumbs, applyThumbTexture).catch(() => {
+   HANDWRITTEN_CARDS.forEach((c, i) => applyThumbTexture(i, c.thumb));
+  });
+  setTimeout(() => {
+   streamPack(CARD_PACKS.full, acceptFullCard).catch(err => console.warn('Card pack stream fallback', err));
+  }, 350);
+ } else {
+  HANDWRITTEN_CARDS.forEach((c, i) => applyThumbTexture(i, c.thumb));
+ }
 
  const dotButtons = HANDWRITTEN_CARDS.map((card, idx) => {
   const b = document.createElement('button');
@@ -232,12 +326,22 @@ export function createTreeCards(root, renderer, onOpenChange) {
   updateBadge();
 
   modalFrame.classList.toggle('is-tall', Boolean(card.tall));
-  modalImg.classList.remove('loaded');
   modalImg.alt = `${card.title} — 手写圣诞信`;
-  modalImg.onload = () => modalImg.classList.add('loaded');
-  modalImg.src = card.src;
-  if (modalImg.complete) modalImg.classList.add('loaded');
+  modalImg.onload = null;
   if (modalPaper) modalPaper.scrollTop = 0;
+
+  if (fullUrls[activeIndex]) {
+   // 0ms instant RAM display!
+   modalImg.src = fullUrls[activeIndex];
+   modalImg.classList.remove('preview');
+   if (loadingPill) loadingPill.hidden = true;
+  } else {
+   // Instant zero-blank preview from already-loaded thumbnail while priority-fetching sharp WebP!
+   modalImg.src = thumbUrls[activeIndex] || card.thumb;
+   modalImg.classList.add('preview');
+   if (loadingPill) loadingPill.hidden = false;
+   void fetchSingleFull(activeIndex);
+  }
 
   modalIndex.textContent = `LETTER ${String(activeIndex + 1).padStart(2, '0')} / 11`;
   modalTitle.textContent = card.title;
@@ -247,11 +351,6 @@ export function createTreeCards(root, renderer, onOpenChange) {
    b.classList.toggle('active', i === activeIndex);
    b.classList.toggle('read', openedSet.has(i));
   });
-
-  // Preload adjacent card smoothly for instant flipping
-  const nextCard = HANDWRITTEN_CARDS[(activeIndex + 1) % n];
-  const pre = new Image();
-  pre.src = nextCard.src;
  }
 
  function open(index = 0) {
