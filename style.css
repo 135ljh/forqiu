@@ -85,9 +85,9 @@ body[data-ending="finale"]::before{opacity:1;transition:opacity 1.35s .25s}
 @media(min-width:601px){#music-invite{left:auto;right:4.2%;bottom:auto;top:214px;transform:none;padding:11px 15px;gap:14px;font-size:12px}}
 @media(max-width:900px){#story-line{font-size:11px}#scatter-toggle{padding:11px 13px;font-size:11px}}
 @media(max-width:600px){
- .caption{align-items:center;gap:5px;max-width:100%}
+ .caption{flex-direction:column;align-items:center;gap:4px;max-width:100%}
  #chapter-rail{justify-content:center;gap:7px}
- .caption-row{justify-content:center;gap:10px}
+ .caption-row{justify-content:center;align-items:baseline;gap:10px}
  #story-line{text-align:center;font-size:11px;line-height:1.45;letter-spacing:.05em}
  .footer-controls{width:100%;gap:8px;flex-wrap:nowrap;justify-content:center}
  .footer-controls #interact{flex:1;min-height:44px;padding:10px 14px;white-space:nowrap}
