@@ -387,6 +387,7 @@ export async function startScene(sources, report) {
  const form = document.querySelector('#form');
  const number = document.querySelector('#number');
  const storyLine = document.querySelector('#story-line');
+ const prevButton = document.querySelector('#prev-chapter');
  const advanceButton = document.querySelector('#interact');
  const scatterButton = document.querySelector('#scatter-toggle');
  const scatterLabel = document.querySelector('#scatter-label');
@@ -410,6 +411,7 @@ export async function startScene(sources, report) {
   number.textContent = `0${chapterIndex + 1} / 0${CHAPTERS.length}`;
   form.textContent = scattered ? (ch.galaxy === GALAXY.RIBBON ? 'A Milky Way of wishes' : ch.galaxy === GALAXY.HEART ? 'A heart made of stars' : 'An endless sea of starlight') : ch.title;
   action.textContent = scattered ? '下一幕' : ch.action;
+  if (prevButton) prevButton.disabled = chapterIndex === 0 && !scattered;
   scatterButton.hidden = !isSculpture;
   if (isSculpture) {
    scatterLabel.textContent = scattered ? '凝聚' : '星海';
@@ -597,12 +599,19 @@ export async function startScene(sources, report) {
   goToChapter(chapterIndex + 1, false);
  }
 
+ function retreat() {
+  if (transitioning || advanceButton.disabled) return;
+  if (scattered) { goToChapter(chapterIndex, false); return; }
+  if (chapterIndex > 0) goToChapter(chapterIndex - 1, false);
+ }
+
  function toggleScatter() {
   if (transitioning || advanceButton.disabled) return;
   if (currentChapter().mode !== 'sculpture') return;
   goToChapter(chapterIndex, !scattered);
  }
 
+ prevButton?.addEventListener('click', retreat);
  advanceButton.addEventListener('click', advance);
  scatterButton.addEventListener('click', toggleScatter);
  window.addEventListener('keydown', e => {
@@ -614,7 +623,7 @@ export async function startScene(sources, report) {
    return;
   }
   if (e.code === 'ArrowRight' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); advance(); }
-  else if (e.code === 'ArrowLeft') { e.preventDefault(); goToChapter(chapterIndex - 1, false); }
+  else if (e.code === 'ArrowLeft') { e.preventDefault(); retreat(); }
   else if (e.code === 'KeyG') { toggleScatter(); }
  });
 

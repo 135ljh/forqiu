@@ -89,15 +89,19 @@ body[data-ending="finale"]::before{opacity:1;transition:opacity 1.35s .25s}
  #chapter-rail{justify-content:center;gap:7px}
  .caption-row{justify-content:center;gap:10px}
  #story-line{text-align:center;font-size:11px;line-height:1.45;letter-spacing:.05em}
- .footer-controls{width:100%;gap:9px;flex-wrap:nowrap;justify-content:center}
- .footer-controls #interact{flex:1;min-height:44px;padding:10px 18px;white-space:nowrap}
- #tree-cards-badge,#scatter-toggle{flex:0 0 auto;justify-content:center;min-height:44px;padding:10px 15px;font-size:12px}
+ .footer-controls{width:100%;gap:8px;flex-wrap:nowrap;justify-content:center}
+ .footer-controls #interact{flex:1;min-height:44px;padding:10px 14px;white-space:nowrap}
+ #prev-chapter,#tree-cards-badge,#scatter-toggle{flex:0 0 auto;justify-content:center;min-height:44px;padding:10px 14px;font-size:12px}
+ #prev-chapter{min-width:44px;padding:0;font-size:21px}
  body[data-chapter="tree"] #music-invite{bottom:calc(82px + env(safe-area-inset-bottom,0px))}
 }
 
-/* Minimal, mysterious envelope & music pills */
+/* Minimal, mysterious prev, envelope & music pills */
 .music-label:empty,#tree-cards-count:empty{display:none}
 #music-toggle{gap:7px;padding:9px 12px}
+#prev-chapter{border:1px solid #bc906035;background:#140e1799;backdrop-filter:blur(10px);border-radius:50px;min-width:46px;height:46px;padding:0;color:#e2c9a5;display:flex;align-items:center;justify-content:center;font:22px/1 Georgia,serif;cursor:pointer;transition:background .3s,border-color .3s,opacity .3s,color .3s}
+#prev-chapter:hover:not(:disabled){background:#34202cc9;border-color:#ecc58d88;color:#fff0d4}
+#prev-chapter:disabled{opacity:.28;cursor:default}
 #tree-cards-badge{border:1px solid #e6be8255;background:linear-gradient(135deg,#2b1a23cc,#171018cc);backdrop-filter:blur(10px);border-radius:50px;min-width:44px;padding:12px 15px;color:#f7dfba;display:flex;align-items:center;justify-content:center;gap:6px;font:12px Georgia,"Songti SC","Noto Serif CJK SC",SimSun,serif;letter-spacing:.05em;cursor:pointer;transition:background .3s,border-color .3s,box-shadow .3s;white-space:nowrap;box-shadow:0 0 20px #e8b4681c}
 #tree-cards-badge[hidden]{display:none}
 #tree-cards-badge:hover{border-color:#f8d9a3aa;background:#3a222ed9;box-shadow:0 0 26px #f3c47d38}
