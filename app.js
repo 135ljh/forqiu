@@ -409,10 +409,10 @@ export async function startScene(sources, report) {
   const isSculpture = ch.mode === 'sculpture';
   number.textContent = `0${chapterIndex + 1} / 0${CHAPTERS.length}`;
   form.textContent = scattered ? (ch.galaxy === GALAXY.RIBBON ? 'A Milky Way of wishes' : ch.galaxy === GALAXY.HEART ? 'A heart made of stars' : 'An endless sea of starlight') : ch.title;
-  action.textContent = scattered ? '轻触，继续下一幕' : ch.action;
+  action.textContent = scattered ? '下一幕' : ch.action;
   scatterButton.hidden = !isSculpture;
   if (isSculpture) {
-   scatterLabel.textContent = scattered ? '凝聚星光' : '散开星海';
+   scatterLabel.textContent = scattered ? '凝聚' : '星海';
    scatterButton.setAttribute('aria-pressed', String(scattered));
   }
   if (storyLine) {

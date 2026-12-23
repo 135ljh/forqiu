@@ -305,8 +305,8 @@ export function createTreeCards(root, renderer, onOpenChange) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'card-dot';
-  b.title = `${String(idx + 1).padStart(2, '0')} · ${card.title}`;
-  b.setAttribute('aria-label', b.title);
+  b.title = String(idx + 1).padStart(2, '0');
+  b.setAttribute('aria-label', `第 ${idx + 1} 封`);
   b.addEventListener('click', () => showCard(idx));
   modalDots?.appendChild(b);
   return b;
@@ -314,7 +314,7 @@ export function createTreeCards(root, renderer, onOpenChange) {
 
  function updateBadge() {
   if (!treeBadgeCount) return;
-  treeBadgeCount.textContent = openedSet.size ? `已拆 ${openedSet.size} / 11 封` : '树上的 11 封手写信';
+  treeBadgeCount.textContent = openedSet.size ? `${openedSet.size}/11` : '';
  }
 
  function showCard(index) {
@@ -483,8 +483,7 @@ export function createTreeCards(root, renderer, onOpenChange) {
    canvas.style.cursor = idx >= 0 ? 'pointer' : '';
    if (hoverTip) {
     if (idx >= 0 && innerWidth > 600) {
-     const c = HANDWRITTEN_CARDS[idx];
-     hoverTip.textContent = `✉ 第 ${String(idx + 1).padStart(2, '0')} 封 · ${c.title}`;
+     hoverTip.textContent = `✦ ${String(idx + 1).padStart(2, '0')}`;
      hoverTip.style.left = `${clientX}px`;
      hoverTip.style.top = `${clientY - 18}px`;
      hoverTip.hidden = false;
