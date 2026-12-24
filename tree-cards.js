@@ -1,17 +1,20 @@
 import * as T from 'three';
 
 export const HANDWRITTEN_CARDS = [
- { id: 1, title: '期待有你的冬天', subtitle: '2026.12.19 · 冬日寄语', src: './assets/cards/card-01.webp', thumb: './assets/cards/thumb-01.webp', h: 0.77, angle: -0.34, tilt: -0.05 },
- { id: 2, title: '岁至立冬，围炉相拥', subtitle: '2026.12.19 · 立冬手札', src: './assets/cards/card-02.webp', thumb: './assets/cards/thumb-02.webp', h: 0.71, angle: 0.48, tilt: 0.06 },
- { id: 3, title: '大地藏在雪里，你藏在我心里', subtitle: '2026.12.19 · 冬雪情诗', src: './assets/cards/card-03.webp', thumb: './assets/cards/thumb-03.webp', h: 0.58, angle: -0.78, tilt: -0.06 },
- { id: 4, title: '忙完以后，终于可以好好想你', subtitle: '2026.12.19 · to 秋 · 佳鸿', src: './assets/cards/card-04.webp', thumb: './assets/cards/thumb-04.webp', h: 0.54, angle: 0.04, tilt: 0.03 },
- { id: 5, title: '见面一定要狠狠抱住你', subtitle: '12.20 · 小狗简笔画 · 李', src: './assets/cards/card-05.webp', thumb: './assets/cards/thumb-05.webp', h: 0.49, angle: 0.80, tilt: 0.05 },
- { id: 6, title: '压不住上扬的嘴角', subtitle: '隔着屏幕也想与你转圈', src: './assets/cards/card-06.webp', thumb: './assets/cards/thumb-06.webp', h: 0.36, angle: -0.46, tilt: -0.04 },
- { id: 7, title: '我喜欢你，秋 ♡', subtitle: '12.20 · 捧花小狐狸', src: './assets/cards/card-07.webp', thumb: './assets/cards/thumb-07.webp', h: 0.32, angle: 0.42, tilt: 0.04 },
- { id: 8, title: '圣诞快乐，我的秋', subtitle: '26年冬 · I love you · 佳鸿', src: './assets/cards/card-08.webp', thumb: './assets/cards/thumb-08.webp', h: 0.27, angle: -1.04, tilt: -0.07 },
- { id: 9, title: '满脑子都是你，你得负责', subtitle: '早中晚都在想你 · @秋', src: './assets/cards/card-09.webp', thumb: './assets/cards/thumb-09.webp', h: 0.17, angle: 0.94, tilt: 0.06 },
- { id: 10, title: '我的选择里，只有你', subtitle: '亲爱的秋 · 李佳鸿 ♡', src: './assets/cards/card-10.webp', thumb: './assets/cards/thumb-10.webp', h: 0.14, angle: -0.18, tilt: -0.03 },
- { id: 11, title: '爱一个人，就该始终爱一个人', subtitle: '认真且长久的偏爱', src: './assets/cards/card-11.webp', thumb: './assets/cards/thumb-11.webp', h: 0.10, angle: 0.34, tilt: 0.04, tall: true },
+ { id: 1, title: '期待有你的冬天', subtitle: '2026.12.19 · 冬日寄语', src: './assets/cards/card-01.webp', thumb: './assets/cards/thumb-01.webp', h: 0.80, angle: -0.34, tilt: -0.05 },
+ { id: 2, title: '岁至立冬，围炉相拥', subtitle: '2026.12.19 · 立冬手札', src: './assets/cards/card-02.webp', thumb: './assets/cards/thumb-02.webp', h: 0.75, angle: 0.44, tilt: 0.06 },
+ { id: 3, title: '大地藏在雪里，你藏在我心里', subtitle: '2026.12.19 · 冬雪情诗', src: './assets/cards/card-03.webp', thumb: './assets/cards/thumb-03.webp', h: 0.64, angle: -0.82, tilt: -0.06 },
+ { id: 4, title: '恰好什么都恰好', subtitle: '两个真诚的人互相陪伴', src: './assets/cards/card-04.webp', thumb: './assets/cards/thumb-04.webp', h: 0.60, angle: -0.02, tilt: 0.03 },
+ { id: 5, title: '余下所有温柔，全都留给你', subtitle: '秋 · 今日风很软，阳光很暖', src: './assets/cards/card-05.webp', thumb: './assets/cards/thumb-05.webp', h: 0.56, angle: 0.78, tilt: 0.05 },
+ { id: 6, title: '忙完以后，终于可以好好想你', subtitle: '2026.12.19 · to 秋 · 佳鸿', src: './assets/cards/card-06.webp', thumb: './assets/cards/thumb-06.webp', h: 0.45, angle: -0.46, tilt: -0.04 },
+ { id: 7, title: '压不住上扬的嘴角', subtitle: '隔着屏幕也想与你转圈', src: './assets/cards/card-07.webp', thumb: './assets/cards/thumb-07.webp', h: 0.41, angle: 0.40, tilt: 0.04 },
+ { id: 8, title: '满脑子都是你，你得负责', subtitle: '早中晚都在想你 · @秋', src: './assets/cards/card-08.webp', thumb: './assets/cards/thumb-08.webp', h: 0.37, angle: -1.08, tilt: -0.07 },
+ { id: 9, title: '见面一定要狠狠抱住你', subtitle: '12.20 · 小狗简笔画 · 李', src: './assets/cards/card-09.webp', thumb: './assets/cards/thumb-09.webp', h: 0.28, angle: 0.96, tilt: 0.06 },
+ { id: 10, title: '我喜欢你，秋 ♡', subtitle: '12.20 · 捧花小狐狸', src: './assets/cards/card-10.webp', thumb: './assets/cards/thumb-10.webp', h: 0.25, angle: -0.14, tilt: -0.03 },
+ { id: 11, title: '爱一个人，就该始终爱一个人', subtitle: '认真且长久的偏爱', src: './assets/cards/card-11.webp', thumb: './assets/cards/thumb-11.webp', h: 0.22, angle: -0.78, tilt: -0.05, tall: true },
+ { id: 12, title: '我的选择里，只有你', subtitle: '亲爱的秋 · 李佳鸿 ♡', src: './assets/cards/card-12.webp', thumb: './assets/cards/thumb-12.webp', h: 0.14, angle: 0.52, tilt: 0.05 },
+ { id: 13, title: '圣诞快乐，我的秋', subtitle: '26年冬 · I love you · 佳鸿', src: './assets/cards/card-13.webp', thumb: './assets/cards/thumb-13.webp', h: 0.11, angle: -0.34, tilt: -0.04 },
+ { id: 14, title: 'Always, Honestly, Completely', subtitle: 'No matter where you are · Love you', src: './assets/cards/card-14.webp', thumb: './assets/cards/thumb-14.webp', h: 0.08, angle: 0.16, tilt: 0.03 },
 ];
 
 // Harmonious 3D champagne-gold keepsake cards hanging along the particle Christmas tree boughs
@@ -314,7 +317,7 @@ export function createTreeCards(root, renderer, onOpenChange) {
 
  function updateBadge() {
   if (!treeBadgeCount) return;
-  treeBadgeCount.textContent = openedSet.size ? `${openedSet.size}/11` : '';
+  treeBadgeCount.textContent = openedSet.size ? `${openedSet.size}/${HANDWRITTEN_CARDS.length}` : '';
  }
 
  function showCard(index) {
@@ -343,7 +346,7 @@ export function createTreeCards(root, renderer, onOpenChange) {
    void fetchSingleFull(activeIndex);
   }
 
-  modalIndex.textContent = `LETTER ${String(activeIndex + 1).padStart(2, '0')} / 11`;
+  modalIndex.textContent = `LETTER ${String(activeIndex + 1).padStart(2, '0')} / ${n}`;
   modalTitle.textContent = card.title;
   modalSub.textContent = card.subtitle;
 

@@ -24,12 +24,12 @@ for(const mobile of [false,true]){
  editions.push({url,mobile,files});
  console.log(url,pack.length);
 }
-// Pack all 11 handwritten card thumbnails (57 KB) and full WebP letters (899 KB)
+// Pack all 14 handwritten card thumbnails and full WebP letters
 // into two single-connection streaming bundles for instant mobile loading on GitHub Pages.
 const cardPacks={};
 for(const [kind,prefix] of [['thumbs','thumb-'],['full','card-']]){
  const parts=[],sizes=[];
- for(let i=1;i<=11;i++){
+ for(let i=1;i<=14;i++){
   const f=await readFile(path.join(root,'assets/cards',`${prefix}${String(i).padStart(2,'0')}.webp`));
   parts.push(f);sizes.push(f.length);
  }

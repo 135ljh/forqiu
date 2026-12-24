@@ -1,29 +1,49 @@
-"""Process the 11 handwritten note photos into ultra-compact, razor-sharp WebP cards
-(~45-65 KB each, ~6-8x smaller than before!) plus tiny ~3-4 KB ornament thumbnails,
-so mobile opens every handwritten card instantaneously even on slow networks.
+"""Process all 14 handwritten note photos in curated romantic storyline order
+into ultra-compact, razor-sharp WebP cards + tiny ornament thumbnails.
 """
 from pathlib import Path
+import shutil
 import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
-SRC_DIR = Path(r'C:\Users\DELL\Downloads\1')
+DL_DIR = Path(r'C:\Users\DELL\Downloads\1')
+UPLOAD_DIR = Path(r'C:\Users\DELL\.gemini\antigravity\brain\fdad903c-223b-42b0-b73d-630e53b40005\.user_uploaded')
 BASE = Path(r'C:\Users\DELL\Documents\Codex\2026-12-13\new-chat')
+EXTRA_DIR = BASE / 'work' / 'extra-cards'
 OUT_DIR = BASE / 'outputs' / 'assets' / 'cards'
+EXTRA_DIR.mkdir(parents=True, exist_ok=True)
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-TRIMS = [
-    (0.03, 0.02, 0.985, 0.945),
-    (0.06, 0.02, 0.975, 0.945),
-    (0.05, 0.02, 0.985, 0.945),
-    (0.05, 0.02, 0.975, 0.960),
-    (0.05, 0.02, 0.980, 0.960),
-    (0.06, 0.02, 0.980, 0.965),
-    (0.05, 0.02, 0.985, 0.960),
-    (0.05, 0.02, 0.980, 0.965),
-    (0.04, 0.02, 0.985, 0.965),
-    (0.04, 0.02, 0.985, 0.965),
-    (0.03, 0.015, 0.985, 0.985),
+# Copy the 3 newly added photos into work/extra-cards for reproducibility
+NEW_SOURCES = {
+    'new-zhengyuan.jpg': UPLOAD_DIR / 'media_1798100634033_dd8717e7.jpg',
+    'new-always-love.jpg': UPLOAD_DIR / 'media_1798100638516_0fb202b2.jpg',
+    'new-wenrou.jpg': UPLOAD_DIR / 'media_1798100642830_1dc265fa.jpg',
+}
+for name, src in NEW_SOURCES.items():
+    if src.exists():
+        shutil.copyfile(src, EXTRA_DIR / name)
+
+# Curated 14-letter narrative order:
+# 01-04: Winter arrival & fated encounter ("正缘")
+# 05-10: Daytime/evening longing, playful joy & cute doodles
+# 11-14: Deep devotion, unwavering choice, Christmas letter & eternal English vow
+CURATED_CARDS = [
+    (DL_DIR / '微信图片_20261221144858_34_53.jpg', (0.03, 0.02, 0.985, 0.945)),  # 01 期待有你的冬天
+    (DL_DIR / '微信图片_20261221144858_35_53.jpg', (0.06, 0.02, 0.975, 0.945)),  # 02 岁至立冬，围炉相拥
+    (DL_DIR / '微信图片_20261221144858_36_53.jpg', (0.05, 0.02, 0.985, 0.945)),  # 03 大地藏在雪里，你藏在我心里
+    (EXTRA_DIR / 'new-zhengyuan.jpg',              (0.05, 0.015, 0.965, 0.965)), # 04 恰好什么都恰好 (NEW)
+    (EXTRA_DIR / 'new-wenrou.jpg',                 (0.04, 0.015, 0.980, 0.965)), # 05 余下所有温柔，全都留给你 (NEW)
+    (DL_DIR / '微信图片_20261221144858_37_53.jpg', (0.05, 0.02, 0.975, 0.960)),  # 06 忙完以后，终于可以好好想你
+    (DL_DIR / '微信图片_20261221144858_39_53.jpg', (0.06, 0.02, 0.980, 0.965)),  # 07 压不住上扬的嘴角
+    (DL_DIR / '微信图片_20261221144858_42_53.jpg', (0.04, 0.02, 0.985, 0.965)),  # 08 满脑子都是你，你得负责
+    (DL_DIR / '微信图片_20261221144858_38_53.jpg', (0.05, 0.02, 0.980, 0.960)),  # 09 见面一定要狠狠抱住你
+    (DL_DIR / '微信图片_20261221144858_40_53.jpg', (0.05, 0.02, 0.985, 0.960)),  # 10 我喜欢你，秋 ♡
+    (DL_DIR / '微信图片_20261221144858_44_53.jpg', (0.03, 0.015, 0.985, 0.985)), # 11 爱一个人，就该始终爱一个人 (长信)
+    (DL_DIR / '微信图片_20261221144858_43_53.jpg', (0.04, 0.02, 0.985, 0.965)),  # 12 我的选择里，只有你
+    (DL_DIR / '微信图片_20261221144858_41_53.jpg', (0.05, 0.02, 0.980, 0.965)),  # 13 圣诞快乐，我的秋
+    (EXTRA_DIR / 'new-always-love.jpg',            (0.03, 0.015, 0.975, 0.965)), # 14 Always, Honestly, Completely (NEW)
 ]
 
 
@@ -42,11 +62,8 @@ def enhance_warm_parchment(rgb: np.ndarray) -> np.ndarray:
     gain = target_paper / np.maximum(0.25, wp)
     balanced = np.clip(blended * gain[None, None, :], 0, 1)
 
-    # Edge-preserving bilateral smooth removes invisible phone-sensor paper noise
-    # while keeping every single pen stroke 100% razor crisp (dramatically improves WebP compression!)
     smooth = cv2.bilateralFilter(balanced, d=5, sigmaColor=0.065, sigmaSpace=4.5)
     dark_mask = np.clip((0.76 - balanced.mean(axis=2)) / 0.52, 0, 1)[:, :, None]
-    # Keep raw pixels on dark ink, smooth pixels on bright paper background
     out = smooth * (1.0 - dark_mask) + balanced * dark_mask
     out = out * (1.0 - 0.22 * dark_mask)
 
@@ -64,17 +81,14 @@ def enhance_warm_parchment(rgb: np.ndarray) -> np.ndarray:
 
 
 def main():
-    files = sorted(SRC_DIR.glob('*.jpg'))
-    assert len(files) == 11, f'Expected 11 files, got {len(files)}'
     total_full, total_thumb = 0, 0
-    for idx, (f, trim) in enumerate(zip(files, TRIMS), start=1):
-        im = ImageOps.exif_transpose(Image.open(f)).convert('RGB')
+    for idx, (src_path, trim) in enumerate(CURATED_CARDS, start=1):
+        im = ImageOps.exif_transpose(Image.open(src_path)).convert('RGB')
         w, h = im.size
         box = (int(w * trim[0]), int(h * trim[1]), int(w * trim[2]), int(h * trim[3]))
         cropped = im.crop(box)
         arr = enhance_warm_parchment(np.array(cropped))
         card = Image.fromarray(arr)
-        # 780px width is 2x Retina-sharp on all phones & crisp on desktop, while 6-8x smaller!
         target_w = 780
         if card.width > target_w:
             nh = int(round(card.height * target_w / card.width))
@@ -96,9 +110,9 @@ def main():
         fs, ts = out_webp.stat().st_size, out_thumb.stat().st_size
         total_full += fs
         total_thumb += ts
-        print(f'card-{idx:02d}.webp: {card.size} full={fs:,}B thumb={ts:,}B')
+        print(f'card-{idx:02d}.webp: {card.size} full={fs:,}B thumb={ts:,}B ({src_path.name})')
 
-    print(f'TOTAL: 11 full cards = {total_full/1024:.1f} KB, 11 thumbs = {total_thumb/1024:.1f} KB')
+    print(f'TOTAL: 14 full cards = {total_full/1024:.1f} KB, 14 thumbs = {total_thumb/1024:.1f} KB')
 
 
 if __name__ == '__main__':
