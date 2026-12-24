@@ -17,6 +17,7 @@ import { createTreeCards } from './tree-cards.js';
 import { CHAPTERS } from './story-chapters.js';
 import { getAmbient } from './ambient.js';
 import { deerSurface } from './story-data.js';
+import { prepareRest } from './story-loader.js';
 
 export async function startScene(sources, report) {
  const errorBox = document.querySelector('#error');
@@ -37,18 +38,14 @@ export async function startScene(sources, report) {
  const framingElement = document.querySelector('#scene-framing');
  const mobile = sources.mobile, count = mobile ? 23000 : 34000;
 
- // Prepare every 3D sculpture before enabling interaction.
- const shapes = [];
- sources.deer = deerSurface(count);
- for (let i = 0; i < 5; i++) {
-  shapes.push(createShape(i, count, sources));
-  report(91 + i);
-  if (i === 2 || i === 3) await new Promise(resolve => setTimeout(resolve, 0));
- }
- const maleUmbrella = createDog(count, sources.male);
- for (let i = 0; i < maleUmbrella.positions.length; i += 3) maleUmbrella.positions[i] -= 0.18;
- const embraceHim = createDog(count, sources.embraceHim);
- report(96);
+ // Build Chapter 1 (Christmas Tree, 0 bytes network!) immediately for blazing-fast startup.
+ // Chapters 2-8 stream silently in the background via prepareRest() right after first paint!
+ const shapes = [createShape(0, count, {}), null, null, null, createShape(4, count, {})];
+ let maleUmbrella = { positions: new Float32Array(count * 3), colors: new Float32Array(count * 3), accent: new Float32Array(count) };
+ let embraceHim = { positions: new Float32Array(count * 3), colors: new Float32Array(count * 3), accent: new Float32Array(count) };
+ let restLoaded = false;
+ let restInitPromise = null;
+ report(95);
 
  const params = new URLSearchParams(location.search);
  const requested = params.get('chapter') || params.get('shape') || 'tree';
@@ -89,6 +86,37 @@ export async function startScene(sources, report) {
  const portrait = createPortrait(scene, renderer, sources.portrait, sources.embraceHer);
  sources = null;
  report(98);
+
+ function ensureRest() {
+  if (restLoaded) return Promise.resolve();
+  if (!restInitPromise) {
+   restInitPromise = prepareRest().then(async rest => {
+    const deer = deerSurface(count);
+    shapes[1] = createShape(1, count, rest);
+    await new Promise(r => setTimeout(r, 0));
+    shapes[2] = createShape(2, count, rest);
+    await new Promise(r => setTimeout(r, 0));
+    shapes[3] = createShape(3, count, { ...rest, deer });
+    const builtMale = createDog(count, rest.male);
+    for (let i = 0; i < builtMale.positions.length; i += 3) builtMale.positions[i] -= 0.18;
+    maleUmbrella = builtMale;
+    embraceHim = createDog(count, rest.embraceHim);
+    portrait.setEmbraceData(rest.embraceHer);
+    data.attributes.aMaleDetail.array.set(maleUmbrella.accent);
+    data.attributes.aMaleDetail.needsUpdate = true;
+    data.attributes.aEmbraceDetail.array.set(embraceHim.accent);
+    data.attributes.aEmbraceDetail.needsUpdate = true;
+    restLoaded = true;
+   }).catch(err => {
+    restInitPromise = null;
+    throw err;
+   });
+  }
+  return restInitPromise;
+ }
+
+ // If deep-linked directly into Chapters 2-9, await rest before initial geometry setup
+ if (initialChapter > 0) await ensureRest();
 
  const snow = createSnow(scene, renderer);
  const maleAuraGroup = new T.Group();
@@ -558,10 +586,22 @@ export async function startScene(sources, report) {
   document.body.dataset.transition = 'moving';
  }
 
- function goToChapter(index, forceScatter = false) {
-  if (transitioning || advanceButton.disabled) return;
+ let loadingNext = false;
+ async function goToChapter(index, forceScatter = false) {
+  if (transitioning || loadingNext || advanceButton.disabled) return;
+  const targetIdx = ((index % CHAPTERS.length) + CHAPTERS.length) % CHAPTERS.length;
+  const targetCh = CHAPTERS[targetIdx];
+  const needsRest = targetCh.mode === 'couple' || targetCh.mode === 'embrace' || (targetCh.mode === 'sculpture' && targetCh.shape >= 1 && targetCh.shape <= 3);
+  if (needsRest && !restLoaded) {
+   loadingNext = true;
+   const prevText = action.textContent;
+   action.textContent = '…';
+   try { await ensureRest(); }
+   catch (err) { console.warn('Retry loading next act', err); action.textContent = prevText; loadingNext = false; return; }
+   loadingNext = false;
+  }
   const prevFinale = isFinaleView();
-  chapterIndex = ((index % CHAPTERS.length) + CHAPTERS.length) % CHAPTERS.length;
+  chapterIndex = targetIdx;
   const ch = currentChapter();
   scattered = forceScatter && ch.mode === 'sculpture';
   stage.setMood(ch.aurora);
@@ -857,4 +897,14 @@ export async function startScene(sources, report) {
  document.body.dataset.sceneReady = 'true';
  advanceButton.disabled = false;
  document.body.dataset.openingMs = String(Math.round(performance.now()));
+ // Silently preload Chapters 2-8 after first paint + thumbnails settle,
+ // politely deferring if she is actively reading a handwritten letter!
+ if (!restLoaded) {
+  const startRest = () => {
+   if (restLoaded) return;
+   if (treeCards.isOpen) { setTimeout(startRest, 1200); return; }
+   ensureRest().catch(() => {});
+  };
+  setTimeout(startRest, 2000);
+ }
 }

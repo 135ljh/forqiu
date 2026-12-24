@@ -41,7 +41,10 @@ export function createTreeCards(root, renderer, onOpenChange) {
 
  const thumbUrls = new Array(HANDWRITTEN_CARDS.length).fill(null);
  const fullUrls = new Array(HANDWRITTEN_CARDS.length).fill(null);
- const directLoading = new Set();
+ const inFlight = new Map();
+ let bgAbort = null;
+ let bgRunning = false;
+ let priorityActive = false;
 
  HANDWRITTEN_CARDS.forEach((card, i) => {
   const y = -2.10 + card.h * 4.42;
@@ -268,41 +271,82 @@ export function createTreeCards(root, renderer, onOpenChange) {
   }
  }
 
- async function fetchSingleFull(idx) {
-  if (fullUrls[idx] || directLoading.has(idx)) return;
-  directLoading.add(idx);
+ // Fetch one tiny WebP card (~19-68 KB) with hard 7s stall timeout + clean retry.
+ async function fetchCard(idx, isPriority = false) {
+  if (fullUrls[idx]) return fullUrls[idx];
+  if (inFlight.has(idx)) return inFlight.get(idx);
   const src = HANDWRITTEN_CARDS[idx].src;
-  for (let attempt = 0; attempt < 2; attempt++) {
-   try {
-    const res = await fetch(src, { cache: attempt ? 'reload' : 'default' });
-    if (!res.ok) throw Error('HTTP ' + res.status);
-    const blob = await res.blob();
-    acceptFullCard(idx, URL.createObjectURL(blob));
-    directLoading.delete(idx);
-    return;
-   } catch (e) {
-    if (attempt) console.warn('Card fetch failed', idx, e);
+  const run = (async () => {
+   for (let attempt = 0; attempt < 2; attempt++) {
+    const ctrl = new AbortController();
+    if (!isPriority) bgAbort = ctrl;
+    const timer = setTimeout(() => ctrl.abort(), isPriority ? 7000 : 12000);
+    try {
+     const res = await fetch(src, { signal: ctrl.signal, priority: isPriority ? 'high' : 'low', cache: attempt ? 'reload' : 'default' });
+     if (!res.ok) throw Error('HTTP ' + res.status);
+     const blob = await res.blob();
+     clearTimeout(timer);
+     const url = URL.createObjectURL(blob);
+     acceptFullCard(idx, url);
+     return url;
+    } catch (e) {
+     clearTimeout(timer);
+     if (!isPriority && ctrl.signal.aborted) return null; // Preempted cleanly by a user click!
+     if (attempt) console.warn('Card fetch failed', idx, e);
+    } finally {
+     if (bgAbort === ctrl) bgAbort = null;
+    }
    }
-  }
-  directLoading.delete(idx);
-  // Fallback directly to <img> src if fetch/blob failed
-  if (isOpen && activeIndex === idx && !fullUrls[idx]) {
-   modalImg.onload = () => { modalImg.classList.remove('preview'); if (loadingPill) loadingPill.hidden = true; };
-   modalImg.src = src;
+   // Final resilient fallback directly via browser <img> pipeline
+   if (isPriority && isOpen && activeIndex === idx && !fullUrls[idx]) {
+    modalImg.onload = () => { modalImg.classList.remove('preview'); if (loadingPill) loadingPill.hidden = true; };
+    modalImg.src = src;
+   }
+   return null;
+  })();
+  inFlight.set(idx, run);
+  try { return await run; }
+  finally { inFlight.delete(idx); }
+ }
+
+ // Polite 1-at-a-time background preloader: yields IMMEDIATELY whenever user opens an uncached card,
+ // and always prioritizes neighboring cards (active+1, active-1) first so swiping is 0ms instant!
+ async function runBgQueue() {
+  if (bgRunning) return;
+  bgRunning = true;
+  try {
+   while (true) {
+    if (priorityActive) { await new Promise(r => setTimeout(r, 200)); continue; }
+    const n = HANDWRITTEN_CARDS.length;
+    let nextIdx = -1;
+    if (isOpen && activeIndex >= 0) {
+     for (const off of [1, -1, 2, -2]) {
+      const cand = ((activeIndex + off) % n + n) % n;
+      if (!fullUrls[cand]) { nextIdx = cand; break; }
+     }
+    }
+    if (nextIdx < 0) {
+     for (let i = 0; i < n; i++) {
+      if (!fullUrls[i]) { nextIdx = i; break; }
+     }
+    }
+    if (nextIdx < 0) break; // All 14 cached in RAM!
+    await fetchCard(nextIdx, false);
+   }
+  } finally {
+   bgRunning = false;
   }
  }
 
- // Load all 11 thumbnails immediately in 1 tiny 57KB request, then stream all 11 full WebP cards silently in background!
+ // Load all 14 tiny thumbnails immediately in ONE 37KB request, then gently warm full cards in background.
  if (typeof CARD_PACKS !== 'undefined') {
   streamPack(CARD_PACKS.thumbs, applyThumbTexture).catch(() => {
    HANDWRITTEN_CARDS.forEach((c, i) => applyThumbTexture(i, c.thumb));
   });
-  setTimeout(() => {
-   streamPack(CARD_PACKS.full, acceptFullCard).catch(err => console.warn('Card pack stream fallback', err));
-  }, 350);
  } else {
   HANDWRITTEN_CARDS.forEach((c, i) => applyThumbTexture(i, c.thumb));
  }
+ setTimeout(() => { void runBgQueue(); }, 2200);
 
  const dotButtons = HANDWRITTEN_CARDS.map((card, idx) => {
   const b = document.createElement('button');
@@ -335,15 +379,23 @@ export function createTreeCards(root, renderer, onOpenChange) {
 
   if (fullUrls[activeIndex]) {
    // 0ms instant RAM display!
+   priorityActive = false;
    modalImg.src = fullUrls[activeIndex];
    modalImg.classList.remove('preview');
    if (loadingPill) loadingPill.hidden = true;
+   void runBgQueue();
   } else {
-   // Instant zero-blank preview from already-loaded thumbnail while priority-fetching sharp WebP!
+   // Preempt any background card download immediately so 100% bandwidth serves THIS card (~19-68KB)!
+   if (bgAbort) bgAbort.abort();
+   priorityActive = true;
    modalImg.src = thumbUrls[activeIndex] || card.thumb;
    modalImg.classList.add('preview');
    if (loadingPill) loadingPill.hidden = false;
-   void fetchSingleFull(activeIndex);
+   const target = activeIndex;
+   fetchCard(target, true).finally(() => {
+    if (activeIndex === target) priorityActive = false;
+    void runBgQueue();
+   });
   }
 
   modalIndex.textContent = `LETTER ${String(activeIndex + 1).padStart(2, '0')} / ${n}`;
@@ -370,6 +422,7 @@ export function createTreeCards(root, renderer, onOpenChange) {
  function close() {
   if (!isOpen) return;
   isOpen = false;
+  priorityActive = false;
   modal.classList.remove('open');
   onOpenChange?.(false);
   setTimeout(() => { if (!isOpen) modal.hidden = true; }, 320);

@@ -119,6 +119,18 @@ export function createPortrait(scene,renderer,raw,embraceRaw){
  let embraceTarget=0,embraceFrom=0,embraceStart=-100;
  const corner=new T.Vector3();
  return {group,count,
+  setEmbraceData(nextRaw){
+   if(!nextRaw)return;
+   const total=nextRaw.length/8;
+   for(let i=0;i<count;i++){
+    const ek=Math.min(total-1,Math.floor((i+.5)*total/count))*8;
+    embPos.set(nextRaw.subarray(ek,ek+3),i*3);embCol.set(nextRaw.subarray(ek+3,ek+6),i*3);
+    embDetail[i]=nextRaw[ek+6];
+   }
+   geometry.attributes.aEmbrace.needsUpdate=true;
+   geometry.attributes.aEmbraceColor.needsUpdate=true;
+   geometry.attributes.aEmbraceDetail.needsUpdate=true;
+  },
   setEmbrace(active,immediate=false){
    const next=active?1:0;
    if(immediate){embraceFrom=next;embraceTarget=next;embraceStart=-100;uniforms.uEmbrace.value=next;}

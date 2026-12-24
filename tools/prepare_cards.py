@@ -51,32 +51,29 @@ def enhance_warm_parchment(rgb: np.ndarray) -> np.ndarray:
     f = rgb.astype(np.float32) / 255.0
     k = max(51, (min(f.shape[:2]) // 8) | 1)
     bg = cv2.GaussianBlur(f, (k, k), 0)
-    paper_ref = np.percentile(bg, 85, axis=(0, 1), keepdims=True)
-    norm = f / np.maximum(0.18, bg) * np.minimum(0.95, paper_ref + 0.14)
-    blended = f * 0.34 + np.clip(norm, 0, 1) * 0.66
+    norm = np.clip(f / np.maximum(0.18, bg) * 0.94, 0, 1)
+    blended = f * 0.18 + norm * 0.82
 
     lum = blended.mean(axis=2)
-    hi = lum > np.percentile(lum, 72)
+    hi = lum > np.percentile(lum, 70)
     wp = np.median(blended[hi], axis=0)
     target_paper = np.array([0.975, 0.942, 0.880], dtype=np.float32)
-    gain = target_paper / np.maximum(0.25, wp)
-    balanced = np.clip(blended * gain[None, None, :], 0, 1)
+    bal = np.clip(blended * (target_paper / np.maximum(0.25, wp))[None, None, :], 0, 1)
 
-    smooth = cv2.bilateralFilter(balanced, d=5, sigmaColor=0.065, sigmaSpace=4.5)
-    dark_mask = np.clip((0.76 - balanced.mean(axis=2)) / 0.52, 0, 1)[:, :, None]
-    out = smooth * (1.0 - dark_mask) + balanced * dark_mask
-    out = out * (1.0 - 0.22 * dark_mask)
+    smooth = cv2.bilateralFilter(bal, d=7, sigmaColor=0.09, sigmaSpace=6.0)
+    gray = bal.mean(axis=2)
+    ink_mask = np.clip((0.80 - gray) / 0.42, 0, 1)[:, :, None]
+    paper_clean = smooth * 0.65 + target_paper[None, None, :] * 0.35
+    out = paper_clean * (1.0 - ink_mask) + (bal * (1.0 - 0.28 * ink_mask)) * ink_mask
 
-    blur_s = cv2.GaussianBlur(out, (0, 0), 1.0)
-    out = np.clip(out + 0.28 * (out - blur_s), 0, 1)
+    blur_s = cv2.GaussianBlur(out, (0, 0), 0.9)
+    out = np.clip(out + 0.32 * (out - blur_s), 0, 1)
 
     h, w = out.shape[:2]
     yy, xx = np.ogrid[:h, :w]
-    nx = np.abs((xx / (w - 1)) * 2 - 1)
-    ny = np.abs((yy / (h - 1)) * 2 - 1)
-    edge = np.clip((np.maximum(nx, ny) - 0.88) / 0.12, 0, 1) ** 2
+    edge = np.clip((np.maximum(np.abs(xx / (w - 1) * 2 - 1), np.abs(yy / (h - 1) * 2 - 1)) - 0.89) / 0.11, 0, 1) ** 2
     warm_edge = np.array([0.89, 0.82, 0.72], dtype=np.float32)
-    out = out * (1.0 - 0.14 * edge[:, :, None]) + warm_edge * (0.14 * edge[:, :, None])
+    out = out * (1.0 - 0.12 * edge[:, :, None]) + warm_edge * (0.12 * edge[:, :, None])
     return np.rint(np.clip(out, 0, 1) * 255).astype(np.uint8)
 
 
@@ -89,13 +86,13 @@ def main():
         cropped = im.crop(box)
         arr = enhance_warm_parchment(np.array(cropped))
         card = Image.fromarray(arr)
-        target_w = 780
+        target_w = 660
         if card.width > target_w:
             nh = int(round(card.height * target_w / card.width))
             card = card.resize((target_w, nh), Image.Resampling.LANCZOS)
 
         out_webp = OUT_DIR / f'card-{idx:02d}.webp'
-        card.save(out_webp, format='WEBP', quality=76, method=6)
+        card.save(out_webp, format='WEBP', quality=66, method=6)
 
         tw, th = card.size
         if th / tw > 1.55:
@@ -103,9 +100,9 @@ def main():
             mini_src = card.crop((0, int((th - crop_h) * 0.25), tw, int((th - crop_h) * 0.25) + crop_h))
         else:
             mini_src = card
-        mini = mini_src.resize((160, 214), Image.Resampling.LANCZOS)
+        mini = mini_src.resize((128, 172), Image.Resampling.LANCZOS)
         out_thumb = OUT_DIR / f'thumb-{idx:02d}.webp'
-        mini.save(out_thumb, format='WEBP', quality=66, method=6)
+        mini.save(out_thumb, format='WEBP', quality=56, method=6)
 
         fs, ts = out_webp.stat().st_size, out_thumb.stat().st_size
         total_full += fs
