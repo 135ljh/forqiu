@@ -79,7 +79,7 @@ html=html.replace(/<!-- startup:start -->[\s\S]*?<!-- startup:end -->\s*/,'');
 const loading=await readFile(path.join(root,'loading.css'),'utf8');
 html=html.replace('</head>',`<!-- startup:start -->\n${preloads.join('\n')}\n<style>${loading}</style>\n<!-- startup:end -->\n</head>`);
 html=html.replace(/style\.css\?v=[^"']+/,'style.css?v=winter-light-12');
-html=html.replace('preload="auto"','preload="none"').replace('src="./assets/mistletoe.mp3"','src="./assets/mistletoe-lite.mp3"');
+html=html.replace(/preload="(?:auto|none)"/,'preload="metadata"').replace('src="./assets/mistletoe.mp3"','src="./assets/mistletoe-lite.mp3"');
 html=html.replace('<button id="interact" type="button">','<button id="interact" type="button" disabled>');
 await writeFile(path.join(root,'index.html'),html);
 if(options.metafilePath)await writeFile(options.metafilePath,JSON.stringify(result.metafile,null,2));
